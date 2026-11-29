@@ -153,3 +153,26 @@ html #course-focus[aria-pressed=true]{color:var(--accent);border-color:var(--acc
 @media(min-width:901px) and (max-width:1100px){#course-route{top:16px;max-height:calc(100vh - 32px)}#lesson{scroll-margin-top:12px}}
 @media(max-width:900px){#course-route{max-height:320px}.course-reader-toolbar{margin-bottom:12px}#lesson{padding-top:18px}.course-stagebar button{gap:6px;padding:7px}}
 @media(max-width:600px){.course-hero{padding:17px;gap:14px}.course-model-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.course-model-grid::before,.course-model-grid button::before{display:none}.course-model-grid{padding-top:0}.course-model-grid button{min-height:46px}.course-flowline{gap:4px}.course-flowline span{padding:6px}.course-walk-step{padding:14px}.course-stagebar button{font-size:11px}.course-reader-toolbar span{max-width:50%;line-height:1.3}}
+
+/* Reader actions and personal navigation, without changing the qualification model. */
+.course-reader-toolbar{flex-wrap:wrap;gap:8px 12px}
+.course-reader-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+html .course-reader-actions button{font-size:12px;min-height:32px;padding:6px 10px;background:transparent;border-color:transparent}
+html .course-reader-actions button:hover{background:var(--raised);border-color:var(--line)}
+html #course-bookmark[aria-pressed=true]{background:var(--accent-bg);color:var(--accent);border-color:var(--line)}
+html #course-bookmark::before{content:"☆";font-size:15px;margin-right:6px;line-height:1}
+html #course-bookmark[aria-pressed=true]::before{content:"★"}
+#course-link-field{width:100%;padding:9px 12px;font-size:12px;font-family:ui-monospace,monospace}
+#course-link-field[hidden]{display:none!important}
+#course-part-status{font-size:12px;color:var(--accent);margin:0 0 12px;min-height:0}
+#course-part-status:empty{display:none}
+.course-bookmarks{margin:14px 0 3px;border:1px solid var(--line);border-radius:9px;padding:9px;background:var(--raised)}
+.course-bookmarks>summary{cursor:pointer;font-size:12px;font-weight:650;display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none}
+.course-bookmarks>summary::-webkit-details-marker{display:none}
+#course-bookmarks-count{font:600 11px ui-monospace,monospace;background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:3px 6px}
+#course-bookmarks-list{margin-top:10px}
+#course-bookmarks-list p{font-size:12px;margin:5px 0}
+.course-bookmark-row{display:grid;grid-template-columns:minmax(0,1fr) 30px;gap:4px;margin:4px 0}
+html .course-bookmark-row button{font-size:12px;line-height:1.4;min-height:30px;text-align:left;padding:6px 8px;background:var(--surface);overflow-wrap:anywhere}
+html .course-bookmark-row button:last-child{text-align:center;padding:4px;font-size:17px}
+@media(max-width:600px){.course-reader-toolbar span{max-width:none}.course-reader-toolbar{align-items:flex-start}.course-reader-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.course-reader-actions button:last-child{grid-column:1/-1}html .course-reader-actions button{min-height:40px;border-color:var(--line)}}
