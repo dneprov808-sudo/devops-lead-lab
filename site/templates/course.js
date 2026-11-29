@@ -2,6 +2,32 @@
 // Route derives from content IDs, never from the current chapter count or array index.
 const COURSE_POSITION="academy-site-course-position-v1";
 const COURSE_READING="academy-site-reading-v1";
+const COURSE_PARTS="academy-site-course-parts-v1";
+const COURSE_BOOKMARKS="academy-site-bookmarks-v1";
+function coursePart(value){return Number.isInteger(value)&&value>=0&&value<=2?value:0}
+function courseParts(raw,route){
+  const result=Object.create(null);
+  try{const parsed=JSON.parse(raw||"{}");for(const s of route)if(s.kind==="chapter"&&Number.isInteger(parsed?.[s.id]))result[s.id]=coursePart(parsed[s.id])}catch{}
+  return result;
+}
+function courseBookmarks(raw,route){
+  try{const values=JSON.parse(raw||"[]"),ids=new Set(route.map(s=>s.id));if(Array.isArray(values))return [...new Set(values.filter(x=>ids.has(x)))]}catch{}
+  return [];
+}
+function courseLocation(route,hash){
+  if(typeof hash!=="string"||!hash.startsWith("#step="))return null;
+  try{const match=/^#step=([^&]+)(?:&part=([0-2]))?$/.exec(hash);if(!match)return null;
+    const id=decodeURIComponent(match[1]),index=route.findIndex(s=>s.id===id);
+    if(index<0)return null;
+    return {index,part:route[index].kind==="chapter"?coursePart(Number(match[2]||0)):0};
+  }catch{return null}
+}
+function courseHash(step,part){return "#step="+encodeURIComponent(step.id)+(step.kind==="chapter"?"&part="+coursePart(part):"")}
+function courseReadMinutes(step){
+  const c=step.chapter,blocks=c?[c.explanation,c.production,c.example,c.question,c.snippet?.notes]:step.kind==="intro"?[...step.topic.overview,...step.topic.walkthrough]:[];
+  const words=blocks.filter(Boolean).join(" ").trim().split(/\s+/).filter(Boolean).length;
+  return words?Math.max(1,Math.ceil(words/160)):null;
+}
 const COURSE_LEVELS=["foundation","senior","lead"];
 function courseRoute(data){
   const guides=new Map(data.guides.map(g=>[g.id,g]));
@@ -65,7 +91,24 @@ function courseInit(){
   const A=(text,href)=>{const a=E("a",text);a.href=href;if(href.startsWith("https://")){a.target="_blank";a.rel="noopener noreferrer"}return a};
   let reading=courseReading(null),saved=null,stored=false;
   try{reading=courseReading(localStorage.getItem(COURSE_READING));saved=localStorage.getItem(COURSE_POSITION);stored=true}catch{}
-  let current=courseStart(route,reading,saved),solved=new Set(),chapterPart=0;
+  let parts=Object.create(null),bookmarks=[];
+  try{parts=courseParts(localStorage.getItem(COURSE_PARTS),route);bookmarks=courseBookmarks(localStorage.getItem(COURSE_BOOKMARKS),route)}catch{}
+  const initialLink=typeof location!=="undefined"?courseLocation(route,location.hash):null;
+  let current=initialLink?.index??courseStart(route,reading,saved),solved=new Set();
+  let chapterPart=initialLink?.part??coursePart(parts[route[current].id]);
+  function savePreferences(){
+    try{localStorage.setItem(COURSE_PARTS,JSON.stringify(parts));localStorage.setItem(COURSE_BOOKMARKS,JSON.stringify(bookmarks));return true}catch{return false}
+  }
+  function updateAddress(replace=false){
+    if(typeof location==="undefined"||typeof history==="undefined")return;
+    const hash=courseHash(route[current],chapterPart);
+    if(location.hash!==hash)try{history[replace?"replaceState":"pushState"](null,"",hash)}catch{}
+  }
+  function setPart(part){
+    chapterPart=coursePart(part);parts[route[current].id]=chapterPart;
+    $("course-link-field").hidden=true;persist();const saved=savePreferences();updateAddress(true);
+    $("course-part-status").textContent=saved?"Позиция внутри главы сохранена":"Позиция сохранена только в текущей сессии";
+  }
   const narrow=()=>typeof matchMedia==="function"&&matchMedia("(max-width: 900px)").matches;
   const motion=()=>typeof matchMedia==="function"&&!matchMedia("(prefers-reduced-motion: reduce)").matches?"smooth":"auto";
   const focusKey="academy-site-focus-v1";
@@ -80,9 +123,12 @@ function courseInit(){
   function persist(){
     try{localStorage.setItem(COURSE_READING,JSON.stringify(reading));localStorage.setItem(COURSE_POSITION,route[current].id);stored=true}catch{stored=false}
   }
-  function go(index,focus=true){
+  function go(index,focus=true,linkedPart=null,fromHistory=false){
     if(!Number.isInteger(index)||index<0||index>=route.length)return;
-    current=index;chapterPart=0;$("course-search").value="";$("course-search-results").replaceChildren();persist();render();
+    current=index;chapterPart=route[current].kind==="chapter"?(linkedPart===null?coursePart(parts[route[current].id]):coursePart(linkedPart)):0;
+    $("course-search").value="";$("course-search-results").replaceChildren();$("course-part-status").textContent="";$("course-link-field").hidden=true;
+    if(route[current].kind==="chapter"){parts[route[current].id]=chapterPart;savePreferences()}persist();
+    if(!fromHistory)updateAddress();render();
     if(focus){
       if(narrow())setRail(true);
       $("lesson").focus({preventScroll:true});$("lesson").scrollIntoView({block:"start",behavior:motion()});
@@ -176,14 +222,14 @@ function courseInit(){
     const tabs=E("div",undefined,"course-tabs"),body=E("div",undefined,"course-chapter-body");
     const names=["Механизм","Production и пример","Команды и самопроверка"];
     function draw(){
-      tabs.replaceChildren(...names.map((name,i)=>{const b=B((i+1)+" · "+name,()=>{chapterPart=i;draw()});b.setAttribute("aria-pressed",String(i===chapterPart));return b}));
+      tabs.replaceChildren(...names.map((name,i)=>{const b=B((i+1)+" · "+name,()=>{setPart(i);draw()});b.setAttribute("aria-pressed",String(i===chapterPart));return b}));
       body.replaceChildren();
       if(chapterPart===0){section(body,"Как это работает",c.explanation);}
       if(chapterPart===1){section(body,"Что происходит в production",c.production);section(body,"Разбери пример",c.example);if(c.snippet){code(body,c.snippet.code,c.snippet.language.toUpperCase());section(body,"Что делает конфигурация",c.snippet.notes)}}
       if(chapterPart===2){notice(body,"Команды — диагностический пример, не скрипт для запуска целиком. Проверь локальный стенд, версии, права и контекст.");code(body,c.commands,"ДИАГНОСТИКА");section(body,"Объясни без подсказки",c.question);body.append(A("Официальная документация ↗",c.source));}
       const controls=E("div",undefined,"course-actions");
-      if(chapterPart>0)controls.append(B("← Предыдущая часть",()=>{chapterPart--;draw()}));
-      if(chapterPart<2)controls.append(B("Следующая часть →",()=>{chapterPart++;draw()},"primary"));
+      if(chapterPart>0)controls.append(B("← Предыдущая часть",()=>{setPart(chapterPart-1);draw()}));
+      if(chapterPart<2)controls.append(B("Следующая часть →",()=>{setPart(chapterPart+1);draw()},"primary"));
       else controls.append(B(reading.seen.includes(c.id)?"Глава уже отмечена · Далее →":"Отметить ознакомление и продолжить →",()=>{reading=courseMark(reading,s);go(current+1)},"primary"));
       body.append(controls);
     }
@@ -226,9 +272,25 @@ function courseInit(){
     const a=E("div",undefined,"course-actions");a.append(A("Открыть полную библиотеку и стенды →","library.html"),A("Тренировать ответы на собеседование →","interview.html"));root.append(a);
     notice(root,"Не отмечай лабораторию выполненной без запуска исходных тестов и проверки evidence. Следующая тема — учебный маршрут, не изменение активной задачи.");
   }
+  function renderBookmarks(){
+    const list=$("course-bookmarks-list");list.replaceChildren();
+    $("course-bookmarks-count").textContent=String(bookmarks.length);
+    if(!bookmarks.length){list.append(E("p","Сохраняй главы и возвращайся к ним здесь.","muted"));return}
+    for(const id of bookmarks){const index=route.findIndex(s=>s.id===id);if(index<0)continue;
+      const step=route[index],row=E("div",undefined,"course-bookmark-row");
+      row.append(B(step.guide.topic+" · "+(step.chapter?.title||({intro:"Введение",scenario:"Самопроверка",practice:"Практика"}[step.kind])),()=>go(index)));
+      const remove=B("×",()=>{bookmarks=bookmarks.filter(x=>x!==id);const ok=savePreferences();$("course-part-status").textContent=ok?"Закладка удалена":"Изменение только в текущей сессии";render()});
+      remove.setAttribute("aria-label","Удалить закладку "+(step.chapter?.title||step.guide.topic));row.append(remove);list.append(row);
+    }
+  }
   function render(){
     const s=route[current],stats=courseStats(route,reading),percent=stats.total?Math.round(stats.done/stats.total*100):0;
     $("course-count").textContent=stats.done+" / "+stats.total;
+    $("course-bookmark").setAttribute("aria-pressed",String(bookmarks.includes(s.id)));
+    $("course-bookmark").textContent=bookmarks.includes(s.id)?"Убрать из закладок":"В закладки";
+    const minutes=courseReadMinutes(s);
+    $("course-reading-time").textContent=minutes?"≈ "+minutes+" мин чтения · без практики":"Самостоятельное выполнение";
+    renderBookmarks();
     $("course-percent").textContent=percent+"%";
     $("course-meter").style.width=percent+"%";$("course-meter").parentNode.setAttribute("aria-valuenow",String(percent));
     $("course-storage").textContent=stored?"Отметки в этом браузере · не подтверждение квалификации":"Хранилище недоступно · текущая сессия";
@@ -278,7 +340,25 @@ function courseInit(){
       results.append(B(label,()=>go(route.indexOf(step))));
     }
   });
-  $("course-resume").addEventListener("click",()=>go(current));
+  $("course-resume").addEventListener("click",()=>go(current,true,chapterPart));
+  $("course-bookmark").addEventListener("click",()=>{
+    const id=route[current].id,exists=bookmarks.includes(id);
+    bookmarks=exists?bookmarks.filter(x=>x!==id):[...bookmarks,id];
+    const ok=savePreferences();
+    $("course-part-status").textContent=ok?(exists?"Закладка удалена":"Закладка сохранена"):"Изменение только в текущей сессии";
+    renderBookmarks();
+    $("course-bookmark").setAttribute("aria-pressed",String(!exists));
+    $("course-bookmark").textContent=exists?"В закладки":"Убрать из закладок";
+  });
+  $("course-link").addEventListener("click",async()=>{
+    if(typeof location==="undefined")return;
+    const url=new URL(location.href);url.hash=courseHash(route[current],chapterPart);
+    try{await navigator.clipboard.writeText(url.href);$("course-part-status").textContent="Ссылка скопирована"}
+    catch{const field=$("course-link-field");field.hidden=false;field.value=url.href;field.focus();field.select();$("course-part-status").textContent="Скопируй выделенную ссылку вручную"}
+  });
+  if(typeof window!=="undefined")window.addEventListener("hashchange",()=>{
+    const target=courseLocation(route,location.hash);if(target&&(target.index!==current||target.part!==chapterPart))go(target.index,true,target.part,true);
+  });
   const toggle=$("course-route-toggle"),rail=$("course-route");
   const toggleRail=()=>setRail(!rail.hidden,true);
   toggle.addEventListener("click",toggleRail);$("course-focus").addEventListener("click",toggleRail);
@@ -291,7 +371,9 @@ function courseInit(){
   });
   $("course-search").addEventListener("keydown",event=>{
     if(event.key==="Escape"){$("course-search").value="";$("course-search-results").replaceChildren();event.preventDefault()}
+    if(event.key==="Enter"){const result=courseSearch(route,$("course-search").value)[0];if(result){event.preventDefault();go(route.indexOf(result))}}
   });
-  render();
+  if(initialLink){if(route[current].kind==="chapter"){parts[route[current].id]=chapterPart;savePreferences()}persist()}
+  updateAddress(true);render();
 }
 if(typeof document!=="undefined")courseInit();
