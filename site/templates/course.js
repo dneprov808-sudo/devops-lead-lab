@@ -16,9 +16,10 @@ function courseBookmarks(raw,route){
 }
 function courseLocation(route,hash){
   if(typeof hash!=="string"||!hash.startsWith("#step="))return null;
-  try{const fields=new URLSearchParams(hash.slice(1)),id=fields.get("step"),index=route.findIndex(s=>s.id===id);
+  try{const match=/^#step=([^&]+)(?:&part=([0-2]))?$/.exec(hash);if(!match)return null;
+    const id=decodeURIComponent(match[1]),index=route.findIndex(s=>s.id===id);
     if(index<0)return null;
-    return {index,part:route[index].kind==="chapter"?coursePart(Number(fields.get("part"))):0};
+    return {index,part:route[index].kind==="chapter"?coursePart(Number(match[2]||0)):0};
   }catch{return null}
 }
 function courseHash(step,part){return "#step="+encodeURIComponent(step.id)+(step.kind==="chapter"?"&part="+coursePart(part):"")}
@@ -105,7 +106,7 @@ function courseInit(){
   }
   function setPart(part){
     chapterPart=coursePart(part);parts[route[current].id]=chapterPart;
-    const saved=savePreferences();updateAddress(true);
+    $("course-link-field").hidden=true;persist();const saved=savePreferences();updateAddress(true);
     $("course-part-status").textContent=saved?"Позиция внутри главы сохранена":"Позиция сохранена только в текущей сессии";
   }
   const narrow=()=>typeof matchMedia==="function"&&matchMedia("(max-width: 900px)").matches;
@@ -125,7 +126,8 @@ function courseInit(){
   function go(index,focus=true,linkedPart=null,fromHistory=false){
     if(!Number.isInteger(index)||index<0||index>=route.length)return;
     current=index;chapterPart=route[current].kind==="chapter"?(linkedPart===null?coursePart(parts[route[current].id]):coursePart(linkedPart)):0;
-    $("course-search").value="";$("course-search-results").replaceChildren();$("course-part-status").textContent="";persist();
+    $("course-search").value="";$("course-search-results").replaceChildren();$("course-part-status").textContent="";$("course-link-field").hidden=true;
+    if(route[current].kind==="chapter"){parts[route[current].id]=chapterPart;savePreferences()}persist();
     if(!fromHistory)updateAddress();render();
     if(focus){
       if(narrow())setRail(true);
@@ -371,6 +373,7 @@ function courseInit(){
     if(event.key==="Escape"){$("course-search").value="";$("course-search-results").replaceChildren();event.preventDefault()}
     if(event.key==="Enter"){const result=courseSearch(route,$("course-search").value)[0];if(result){event.preventDefault();go(route.indexOf(result))}}
   });
+  if(initialLink){if(route[current].kind==="chapter"){parts[route[current].id]=chapterPart;savePreferences()}persist()}
   updateAddress(true);render();
 }
 if(typeof document!=="undefined")courseInit();
