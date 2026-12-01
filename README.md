@@ -81,6 +81,10 @@ Linux, Docker, Kubernetes, Ansible, Terraform и CI/CD содержат по д�
 SQL выполняй в psql, PromQL — в Prometheus, перед Terraform plan проверь backend/provider.
 Ссылки и параметры сверяй с версиями своего стенда. Изучение главы не подтверждает компетенцию.
 
+## Career Intelligence — рынок 2026
+
+[Рынок DevOps / SRE / Platform Engineering: технологии, вакансии 500K+ NET и прогноз на 2027](learning/MARKET_REPORT_2026.md). Датированный качественный отчёт; архивные вакансии отделены от недавних объявлений. Рекомендации не изменяют STATE и не подтверждают компетенции.
+
 ## Карта окружений
 
 | Что | Где | Порт / изоляция |
