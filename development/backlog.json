@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "policy_revision": 1,
+  "mode": "manual_merge_pilot",
+  "baseline": "1aa455250903c93ca0c0fcd95553d4a7415031a3",
+  "wip_limit": 1,
+  "tasks": [
+    {
+      "id": "DEV-013",
+      "rank": 1,
+      "priority": "P0",
+      "outcome": "Перенос обучения между браузерами без потери закладок и позиции внутри главы",
+      "problem": "Экспорт v1 сохраняет только reading/interview; PR #46 добавил COURSE_PARTS и COURSE_BOOKMARKS вне backup. Переезд браузера теряет эти данные.",
+      "evidence": [
+        {
+          "path": "site/templates/progress.js",
+          "locator": "SITE_KEYS, siteValidate, siteMerge, siteWrite"
+        },
+        {
+          "path": "site/templates/course.js",
+          "locator": "COURSE_PARTS, COURSE_BOOKMARKS, COURSE_POSITION"
+        }
+      ],
+      "dependencies": [],
+      "paths": [
+        "site/templates/progress.js",
+        "site/templates/course.js",
+        "site/README.md",
+        "test_static_site_progress.mjs",
+        "test_guided_course.mjs",
+        "release/site_browser_e2e.py"
+      ],
+      "acceptance": [
+        {
+          "id": "A1",
+          "criterion": "Новый экспорт сохраняет закладки, позицию урока и части глав; старый формат v1 импортируется без потери существующих данных."
+        },
+        {
+          "id": "A2",
+          "criterion": "Импорт валидирует новые поля, объединяет закладки, сохраняет локальные конфликтующие значения и не затрагивает посторонние ключи; при отказе записи проверяется восстановление."
+        },
+        {
+          "id": "A3",
+          "criterion": "Реальный Chromium-тест переносит закладки и точную часть главы между двумя чистыми browser contexts; старые тесты не ослаблены."
+        }
+      ],
+      "non_goals": [
+        "Серверная БД или авторизация",
+        "Новый формат оценок",
+        "Переписывание всего интерфейса"
+      ]
+    },
+    {
+      "id": "DEV-005",
+      "rank": 2,
+      "priority": "P1",
+      "outcome": "Ученик самостоятельно локализует сетевой отказ по цепочке DNS → TCP → TLS → HTTP",
+      "problem": "В учебном маршруте сетевой текст есть, но model() реализует только k8s, kafka, sre, terraform. Нет интерактивного опыта изоляции слоя отказа в deployed course.",
+      "evidence": [
+        {
+          "path": "site/templates/course.js",
+          "locator": "function model(parent,topic)"
+        },
+        {
+          "path": "learning/knowledge.json",
+          "locator": "net-01, net-02, net-03"
+        },
+        {
+          "path": "learning/course.json",
+          "locator": "net topic"
+        }
+      ],
+      "dependencies": [
+        "DEV-013"
+      ],
+      "paths": [
+        "site/templates/course.js",
+        "site/templates/course.css",
+        "test_guided_course.mjs",
+        "release/site_browser_e2e.py"
+      ],
+      "acceptance": [
+        {
+          "id": "A1",
+          "criterion": "Встроенная учебная модель сети предоставляет исправный сценарий и четыре различимых синтетических отказа (DNS, TCP connect, TLS validation, HTTP status); не делает реальных сетевых запросов."
+        },
+        {
+          "id": "A2",
+          "criterion": "Ученик выбирает проверку, получает наблюдение и объясняет причину; модель различает transport timeout и HTTP error и не показывает диагноз до попытки."
+        },
+        {
+          "id": "A3",
+          "criterion": "Тесты покрывают все пять сценариев, сброс, ошибочный выбор и мобильную навигацию; существующие модели сохранены."
+        }
+      ],
+      "non_goals": [
+        "Новая лаборатория вместо LAB-001",
+        "Внешний сетевой сканер",
+        "Декоративная схема без взаимодействия"
+      ]
+    },
+    {
+      "id": "DEV-014",
+      "rank": 3,
+      "priority": "P1",
+      "outcome": "Проверяемое понимание Kafka: связь ISR, acks, min.insync.replicas и доступности записи",
+      "problem": "Глава kafka-02 объясняет термины; существующая модель Kafka показывает lag, но не поведение записи при выпадении ISR.",
+      "evidence": [
+        {
+          "path": "learning/knowledge.json",
+          "locator": "kafka-02"
+        },
+        {
+          "path": "site/templates/course.js",
+          "locator": "topic.id === kafka / courseLag"
+        }
+      ],
+      "dependencies": [
+        "DEV-005"
+      ],
+      "paths": [
+        "site/templates/course.js",
+        "site/templates/course.css",
+        "learning/knowledge.json",
+        "test_guided_course.mjs",
+        "release/site_browser_e2e.py"
+      ],
+      "acceptance": [
+        {
+          "id": "A1",
+          "criterion": "В учебном сценарии RF=3, acks=all, minISR=2 ученик меняет число доступных ISR и видит корректное различие 3/2/1/0, отдельно оговорены лидер и границы модели."
+        },
+        {
+          "id": "A2",
+          "criterion": "Сохранить существующий lag-тренажёр и ID глав. Расширить именно kafka-02 пошаговым объяснением с первичным источником Kafka соответствующей версии, без обещания нулевой потери данных."
+        },
+        {
+          "id": "A3",
+          "criterion": "Автоматические проверки всех четырёх состояний и восстановления; отдельный тест существующего lag; объяснение отличия ISR от controller quorum."
+        }
+      ],
+      "non_goals": [
+        "Подъём настоящего Kafka кластера агентом",
+        "Дублирование главы или отдельный каталог",
+        "Изменение production-конфигурации"
+      ]
+    }
+  ]
+}
