@@ -1,0 +1,33 @@
+[Unit]
+Description=Academy private authentication and progress gateway
+After=network.target
+ConditionPathIsDirectory=/srv/academy
+
+[Service]
+Type=simple
+User=academy-auth
+Group=academy-auth
+StateDirectory=academy-auth
+StateDirectoryMode=0700
+EnvironmentFile=/etc/academy-auth.env
+ExecStart=/usr/bin/python3 /usr/local/libexec/academy-auth-gateway.py serve
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
+MemoryMax=256M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

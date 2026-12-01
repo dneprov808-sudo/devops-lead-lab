@@ -87,3 +87,43 @@ function siteInit(){
   });
 }
 if(typeof document!=="undefined")siteInit();
+
+ // Optional server persistence. Offline static builds retain their original export/import.
+async function siteServerControls(){
+  const status=document.getElementById("site-status");
+  if(!status)return;
+  async function api(path,options={}){
+    const res=await fetch("/account/api/"+path,{credentials:"same-origin",cache:"no-store",...options});
+    if(!res.ok)throw Error(res.status===409?"Версия на сервере изменилась. Повтори действие после проверки.":res.status===401?"Сессия истекла. Войди снова.":"Сервер недоступен ("+res.status+")");
+    if(!(res.headers.get("Content-Type")||"").includes("application/json"))throw Error("Нет серверного API");
+    return res.json();
+  }
+  let session;
+  try{session=await api("session");if(typeof session.csrf!=="string")return}catch{return}
+  const toolbar=document.createElement("div");
+  toolbar.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0";
+  const save=document.createElement("button"),load=document.createElement("button"),account=document.createElement("a");
+  save.type=load.type="button";save.textContent="Сохранить на сервер";load.textContent="Загрузить с сервера";account.textContent="Личный кабинет / выход";account.href="/account/profile";
+  toolbar.append(save,load,account);status.before(toolbar);
+  async function run(action){
+    save.disabled=load.disabled=true;
+    try{await action()}catch(error){status.textContent=error.message}
+    finally{save.disabled=load.disabled=false}
+  }
+  save.addEventListener("click",()=>run(async()=>{
+    const remote=await api("progress"),local=siteRead(localStorage);
+    if(!Number.isSafeInteger(remote.revision)||remote.revision<0)throw Error("Некорректная версия");
+    const result=remote.backup?siteMerge(local,remote.backup):{backup:local,conflicts:0};
+    if(result.conflicts&&!confirm("Конфликтующих полей: "+result.conflicts+". Сохранить текущие локальные варианты, объединить остальные?"))return;
+    const saved=await api("progress",{method:"POST",headers:{"Content-Type":"application/json","X-Academy-CSRF":session.csrf},body:JSON.stringify({revision:remote.revision,backup:result.backup})});
+    status.textContent="Сохранено в базе сервера · версия "+saved.revision+".";
+  }));
+  load.addEventListener("click",()=>run(async()=>{
+    const remote=await api("progress");
+    if(!remote.backup){status.textContent="На сервере пока нет сохранённого прогресса.";return}
+    const result=siteMerge(siteRead(localStorage),remote.backup);
+    if(!confirm("Объединить серверный и локальный прогресс? При "+result.conflicts+" конфликтах сохранятся локальные значения. Страница перезагрузится."))return;
+    siteWrite(localStorage,result.backup);location.reload();
+  }));
+}
+if(typeof document!=="undefined"&&typeof fetch==="function"&&document.querySelector('meta[name="academy-server"][content="1"]'))siteServerControls();
