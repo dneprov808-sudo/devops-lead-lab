@@ -2,6 +2,10 @@
 
 Owner-reviewed setup for a dedicated educational VPS. No credentials, SSH login for agents, sudo, Docker, public deployment workflow, or self-hosted GitHub runner. The public repository can be read without authentication. The website itself should initially be served only on loopback or a private VPN; access control and TLS are separate owner decisions. Public GitHub content remains publicly readable regardless of Nginx protection.
 
+## Private password gateway
+
+For persistent SQLite, password authentication and server-side progress backup see [AUTH_PERSISTENCE.md](AUTH_PERSISTENCE.md). Install gateway once; the content pull timer stays unchanged. After cutover do not serve static releases directly.
+
 ## Prerequisites (do not enable until all pass)
 
 - CI bootstrap PR #43 merged manually and academy/stable push workflow Academy Release CI / academy-release-gate succeeds.
