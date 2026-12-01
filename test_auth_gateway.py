@@ -23,7 +23,7 @@ class AuthTests(unittest.TestCase):
         self.store.set_password(PASSWORD)
         self.release = self.root/"release"
         self.release.mkdir()
-        (self.release/"index.html").write_text("private course")
+        (self.release/"index.html").write_text("<head>connect-src 'none'</head>private course")
         (self.release/"progress.js").write_text("private JS")
         self.origin = "https://academy.example.invalid"
         self.server = make_server(self.store, self.release, self.origin, 0)
@@ -62,7 +62,11 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(self.request("GET","/account/api/progress")[0],401)
         self.assertEqual(self.request("GET","/",headers={"Host":"attacker.invalid"})[0],403)
         cookie = self.login()
-        self.assertEqual(self.request("GET","/",cookie=cookie)[2],b"private course")
+        page = self.request("GET","/",cookie=cookie)[2]
+        self.assertIn(b"private course",page)
+        self.assertIn(b"connect-src 'self'",page)
+        self.assertIn(b'name="academy-server"',page)
+        self.assertIn("connect-src 'none'",(self.release/"index.html").read_text())
         self.assertEqual(self.request("GET","/progress.js",cookie=cookie)[0],200)
         self.assertEqual(self.request("GET","/../data/academy.sqlite3",cookie=cookie)[0],404)
         csrf = json.loads(self.request("GET","/account/api/session",cookie=cookie)[2])["csrf"]
@@ -80,8 +84,8 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(self.request("POST",path,body,cookie,{**headers,"X-Academy-CSRF":"bad"})[0],403)
         self.assertEqual(self.request("POST",path,body,cookie,headers)[0],200)
         self.assertEqual(self.request("POST",path,body,cookie,headers)[0],409)
-        (self.release/"index.html").write_text("new release")
-        self.assertEqual(self.request("GET","/",cookie=cookie)[2],b"new release")
+        (self.release/"index.html").write_text("<head>connect-src 'none'</head>new release")
+        self.assertIn(b"new release",self.request("GET","/",cookie=cookie)[2])
         self.assertEqual(Store(self.store.path).get_progress(),{"revision":1,"backup":BACKUP})
         dest = self.root/"backup.sqlite3"
         self.store.backup(dest)

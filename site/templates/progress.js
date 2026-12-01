@@ -126,4 +126,4 @@ async function siteServerControls(){
     siteWrite(localStorage,result.backup);location.reload();
   }));
 }
-if(typeof document!=="undefined"&&typeof fetch==="function")siteServerControls();
+if(typeof document!=="undefined"&&typeof fetch==="function"&&document.querySelector('meta[name="academy-server"][content="1"]'))siteServerControls();

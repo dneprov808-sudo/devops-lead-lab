@@ -305,7 +305,15 @@ class Handler(BaseHTTPRequestHandler):
             path = self.server.release.resolve(strict=True) / name
             if path.is_symlink() or not path.is_file() or path.stat().st_size > 10 * 1024 * 1024:
                 return self.json(503, {"error": "Release unavailable"})
-            return self.send(200, path.read_bytes(), mime)
+            data = path.read_bytes()
+            # Preserve offline static CSP and bytes on disk; only authenticated pages
+            # receive the server-mode marker and same-origin connect permission.
+            if name in ("index.html", "library.html", "interview.html"):
+                if b"connect-src 'none'" not in data or b"</head>" not in data:
+                    return self.json(503, {"error": "Unsupported release page"})
+                data = data.replace(b"connect-src 'none'", b"connect-src 'self'", 1)
+                data = data.replace(b"</head>", b'<meta name="academy-server" content="1"></head>', 1)
+            return self.send(200, data, mime)
         except (OSError, sqlite3.Error, ValueError):
             return self.json(503, {"error": "Service unavailable"})
 
