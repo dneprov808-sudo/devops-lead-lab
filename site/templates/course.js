@@ -485,7 +485,7 @@ function courseInit(){
     if(!terminalPassed(terminal)){$("terminal-result").textContent="Пока не зачтено. "+(terminal.mode!=="640"?"Проверь минимально необходимые права. ":!terminal.active?"Служба не запущена. ":"Проверь HTTP после последнего изменения.");return}
     terminalComplete=true;let persisted=false;try{localStorage.setItem(TERMINAL_MARK,"1");persisted=true}catch{}
     $("terminal-result").textContent="Зачтено: права, служба и HTTP-проверка соответствуют условиям. "+(persisted?"Отметка сохранена в браузере.":"Отметка только в текущей сессии.");
-    $("home-terminal-progress").textContent="Виртуальная задача Linux пройдена в этом браузере";
+    $("home-terminal-progress").textContent=persisted?"Виртуальная задача Linux пройдена в этом браузере":"Виртуальная задача Linux пройдена в текущей сессии";
   });
   $("terminal-theory").addEventListener("click",()=>go(route.findIndex(s=>s.id==="intro:linux")));
   terminalDraw();
