@@ -96,6 +96,37 @@ function init(){
 }
 let ui=init(),root=ui["course-content"],weeks=ui["course-weeks"];
 assert.ok(root.textContent.includes("Linux / Bash"));
+// New first-screen incident journey: actual click handlers and independent progress.
+const mission=()=>ui["practice-workspace"];
+const caseButtons=ui["practice-cases"];
+const firstChoices=()=>walk(mission()).filter(x=>x.className==="practice-choice");
+const commands=()=>walk(mission()).filter(x=>x.className==="practice-command");
+assert.equal(caseButtons.children.length,3);
+assert.ok(firstChoices().every(x=>x.disabled));
+commands()[2].click();
+assert.ok(firstChoices().every(x=>x.disabled));
+commands()[0].click();
+assert.ok(firstChoices().every(x=>x.disabled));
+commands()[1].click();
+assert.ok(firstChoices().every(x=>!x.disabled));
+firstChoices()[0].click();
+assert.ok(classNode(mission(),"practice-result").textContent.includes("Пока не сходится"));
+firstChoices()[1].click();
+assert.ok(classNode(mission(),"practice-result").textContent.includes("Инженерное решение обосновано"));
+assert.ok(ui["practice-score"].textContent.includes("1 / 3"));
+caseButtons.children[1].click();
+assert.ok(firstChoices().every(x=>x.disabled));
+commands()[0].click();commands()[1].click();firstChoices()[2].click();
+assert.ok(ui["practice-score"].textContent.includes("2 / 3"));
+caseButtons.children[2].click();
+commands()[0].click();commands()[1].click();firstChoices()[0].click();
+assert.ok(ui["practice-score"].textContent.includes("3 / 3"));
+button(mission(),"Начать этот кейс заново").click();
+assert.ok(ui["practice-score"].textContent.includes("2 / 3"));
+assert.ok(firstChoices().every(x=>x.disabled));
+assert.equal(ui["course-count"].textContent,"0 / "+n);
+assert.equal(store.has("academy-site-reading-v1"),false);
+
 assert.equal(walk(root).filter(x=>x.className==="course-walk-step").length,3);
 assert.equal(ui["course-count"].textContent,"0 / "+n);
 assert.ok(ui["course-current-title"].textContent.includes("Linux"));

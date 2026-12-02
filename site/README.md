@@ -83,3 +83,8 @@ python3 release/gate.py
 Сборка читает committed HEAD, не uncommitted файлы. Для browser acceptance открой главную, проверь каталог и смену главы, отметку чтения, переход в Interview Arena, непустой ответ → эталон, фильтры, копирование команд, переход в архитектуру, светлую/тёмную тему, экспорт и импорт прогресса, reload после обновления. Проверь viewport 390 и 1280 px. До прохождения браузерной проверки не считать готовым к боевой публикации.
 
 Handoff: ACADEMY-SITE-01, Frontend / Release Engineer → Code Reviewer. Не изменяет STATE, оценки или контракты лабораторий.
+## Practice First — ACADEMY-UX-01
+
+Reference (public pages, not private account): https://prostodevops.ru/ and https://prostodevops.ru/courses/intro-to-devops. Adapted learning pattern (quick action, feedback, purposeful route), not copied content/design. The course first screen now offers three original browser simulations (registry access, artifact integrity, PostgreSQL blocking). Inspect at least two relevant pieces of synthetic evidence, choose a response, receive immediate feedback and open related theory. No shell is executed; outcomes are deterministic and not independent exams. Completion counter lasts only in the current page/tab instance, separate from reading marks, server progress and LAB-001. Existing curriculum, stable IDs, bookmarks, backup format, auth gateway, CI pins and deployment allowlist are unchanged. No new dependencies. 
+
+Validation: `node test_practice_first.mjs`, existing guided course tests and Chromium acceptance. Actual retention/engagement improvement requires user feedback; not yet measured.
