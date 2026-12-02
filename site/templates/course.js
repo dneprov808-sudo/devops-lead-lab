@@ -82,6 +82,42 @@ function courseSearch(route,query){
     return terms.every(term=>hay.includes(term));
   }).slice(0,12);
 }
+
+/* Practice First: original evidence-driven browser simulations; no shell, API or credentials. */
+const PRACTICE_FIRST_CASES=[
+  {id:"registry",topic:"k8s",tag:"KUBERNETES",title:"Релиз не выходит",signal:"3 старых реплики обслуживают запросы · новая версия зависла",brief:"После выпуска версии 2.4 Deployment не завершает rollout. Старые Pod доступны. Нужно определить причину и выбрать действие, не ухудшая доступность.",
+   commands:[
+    {label:"kubectl get pods",output:"NAME                  READY   STATUS             RESTARTS\norders-v23-abc        1/1     Running            0\norders-v23-def        1/1     Running            0\norders-v23-ghi        1/1     Running            0\norders-v24-jkl        0/1     ImagePullBackOff   0",evidence:true},
+    {label:"kubectl describe pod orders-v24-jkl",output:"Events (excerpt):\nWarning Failed  Failed to pull image registry.example/orders:2.4:\n  unauthorized: authentication required\nNormal BackOff Back-off pulling image",evidence:true},
+    {label:"kubectl top nodes",output:"NAME     CPU%   MEMORY%\nnode-a   24%    49%\nnode-b   21%    51%",evidence:false}],
+   choices:["Удалить старые работающие Pod","Проверить доступ к registry и imagePullSecrets, сохранить старые реплики","Увеличить лимит CPU приложения"],
+   correct:1,feedback:["Старые Pod пока поддерживают доступность. Удаление повышает риск простоя.","Событие показывает отказ авторизации при загрузке образа. Сначала проверь credentials, доступ и ссылку на образ. Затем подтверди rollout и readiness.","CPU не объясняет unauthorized при загрузке образа."],
+   outcome:"План проверки: новый Pod скачивает образ → Ready → rollout завершён → доступность сохранена.",source:"https://kubernetes.io/docs/concepts/containers/images/"},
+  {id:"artifact",topic:"cicd",tag:"CI/CD",title:"Не тот артефакт",signal:"Тесты зелёные · версия в среде отличается",brief:"Релиз-кандидат проверен на CI, но после deploy среда возвращает другой commit. До новых действий установи, совпадает ли развёрнутый образ с проверенным.",
+   commands:[
+    {label:"Показать build manifest",output:"pipeline=842\ncommit=7f42c1a\nimage=registry.example/api\nverified_digest=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",evidence:true},
+    {label:"Показать deploy manifest",output:"pipeline=842\nimage=registry.example/api:latest\nresolved_digest=sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",evidence:true},
+    {label:"Показать время выполнения job",output:"build: 48s\ntest: 61s\ndeploy: 12s",evidence:false}],
+   choices:["Перезапустить те же job без изменения ссылки","Отключить проверку образа","Остановить продвижение, доставлять проверенный digest и подтвердить версию"],
+   correct:2,feedback:["Повтор с mutable tag может снова выбрать другой образ.","Проверка защищает контракт между сборкой и доставкой.","Верно: digest проверенного артефакта отличается от развёрнутого. Закрепи неизменяемый digest, проверь результат, при необходимости откати к известному безопасному релизу."],
+   outcome:"Критерий: build/test/deploy используют один digest; после доставки фактический digest совпадает.",source:"https://docs.gitlab.com/ci/jobs/job_artifacts/"},
+  {id:"db-lock",topic:"postgres",tag:"POSTGRESQL",title:"Запросы внезапно ждут",signal:"p95 вырос · CPU остаётся низким",brief:"После миграции часть запросов зависла, при этом CPU базы не перегружен. Установи, есть ли блокирующая сессия, и выбери безопасную реакцию.",
+   commands:[
+    {label:"Показать pg_stat_activity",output:"pid  state                 wait_event_type  wait_event\n41   idle in transaction   Client           ClientRead\n73   active                Lock             relation\n88   active                Lock             relation",evidence:true},
+    {label:"Показать pg_blocking_pids",output:"pid  blockers\n73   {41}\n88   {41}",evidence:true},
+    {label:"Показать загрузку CPU",output:"db-primary CPU=18% | RAM=57%",evidence:false}],
+   choices:["Согласовать завершение транзакции с владельцем сессии, проверить снятие блокировок","Увеличить CPU сервера","Немедленно перезапустить primary"],
+   correct:0,feedback:["Верно: обе сессии ждут PID 41. Согласуй безопасное завершение транзакции, оценив последствия rollback; затем проверь очередь и latency.","Низкий CPU и wait_event Lock указывают на другой тип проблемы.","Перезапуск primary — несоразмерное вмешательство без анализа последствий."],
+   outcome:"Критерий: блокирующая транзакция завершена, ожидающие запросы продолжаются, latency возвращается к норме.",source:"https://www.postgresql.org/docs/current/monitoring-stats.html"}
+];
+function practiceFirstEvidence(item,seen){
+  return item.commands.every((command,index)=>!command.evidence||seen.has(index));
+}
+function practiceFirstCheck(item,seen,choice){
+  if(!practiceFirstEvidence(item,seen)||!Number.isInteger(choice)||choice<0||choice>=item.choices.length)return null;
+  return {correct:choice===item.correct,feedback:item.feedback[choice]};
+}
+
 function courseInit(){
   const $=id=>document.getElementById(id);
   const data=JSON.parse($("dataset").textContent);
@@ -207,18 +243,21 @@ function courseInit(){
   }
   function renderIntro(root,s){
     root.append(E("span","01 / ПОНИМАНИЕ","course-eyebrow"),E("h2",s.guide.topic+": с чего начать"));
+    const resultCard=E("section",undefined,"course-outcome-card");
+    resultCard.append(E("span","РЕЗУЛЬТАТ ЭТОЙ НЕДЕЛИ","course-eyebrow"),E("p",s.module.goal));
+    const challenge=B("Сразу проверить себя →",()=>go(route.findIndex(x=>x.id==="scenario:"+s.topic.id)));
+    resultCard.append(challenge);root.append(resultCard);
     section(root,"Сначала пойми картину целиком",s.topic.overview);
     const walk=E("section",undefined,"course-walkthrough");
     walk.append(E("h3","Разберём на конкретном примере — по шагам"));
     s.topic.walkthrough.forEach((text,index)=>{const part=E("section",undefined,"course-walk-step");part.append(E("span","ШАГ "+(index+1),"course-eyebrow"),E("p",text));walk.append(part)});
     root.append(walk);
-    section(root,"Что нужно получить на выходе",s.module.goal);
     model(root,s.topic);
     section(root,"Как будем изучать",["Сначала базовые главы, затем Senior и Lead. Открывай примеры и диагностические команды; не выполняй их автоматически. После чтения тебя ждёт ситуационная проверка и конкретный следующий шаг практики."]);
   }
   function renderChapter(root,s){
     const c=s.chapter,level={foundation:"Основы",senior:"Senior",lead:"Lead"}[c.level]||c.level;
-    root.append(E("span","02 / ТЕОРИЯ · "+level,"course-eyebrow"),E("h2",c.title),E("p","Три части урока · механизм, пример и самостоятельное объяснение","course-lesson-meta"));
+    root.append(E("span","02 / ТЕОРИЯ · "+level,"course-eyebrow"),E("h2",c.title),E("p","Один механизм, один production-пример, один вопрос для самостоятельной защиты.","course-lesson-meta"));
     const tabs=E("div",undefined,"course-tabs"),body=E("div",undefined,"course-chapter-body");
     const names=["Механизм","Production и пример","Команды и самопроверка"];
     function draw(){
@@ -286,6 +325,8 @@ function courseInit(){
   function render(){
     const s=route[current],stats=courseStats(route,reading),percent=stats.total?Math.round(stats.done/stats.total*100):0;
     $("course-count").textContent=stats.done+" / "+stats.total;
+    const weekStats=courseStats(route.filter(x=>x.module.id===s.module.id),reading);
+    $("course-week-progress").textContent="Неделя "+s.module.week+": "+weekStats.done+" из "+weekStats.total+" глав";
     $("course-bookmark").setAttribute("aria-pressed",String(bookmarks.includes(s.id)));
     $("course-bookmark").textContent=bookmarks.includes(s.id)?"Убрать из закладок":"В закладки";
     const minutes=courseReadMinutes(s);
@@ -294,7 +335,7 @@ function courseInit(){
     $("course-percent").textContent=percent+"%";
     $("course-meter").style.width=percent+"%";$("course-meter").parentNode.setAttribute("aria-valuenow",String(percent));
     $("course-storage").textContent=stored?"Отметки в этом браузере · не подтверждение квалификации":"Хранилище недоступно · текущая сессия";
-    $("course-resume").textContent=stats.done?"Продолжить с текущего шага →":"Начать / продолжить →";
+    $("course-resume").textContent=stats.done?"Продолжить обучение →":"Открыть первый урок →";
     const weeks=$("course-weeks");weeks.replaceChildren();
     for(const m of data.course.modules){
       const steps=route.filter(x=>x.module.id===m.id),stat=courseStats(steps,reading),open=m.id===s.module.id,d=E("details",undefined,"course-week");d.open=open;
@@ -329,6 +370,56 @@ function courseInit(){
     const nav=$("course-nav"),prev=B("← Предыдущий шаг",()=>go(current-1)),next=B(current===route.length-1?"Маршрут завершён":"Следующий шаг →",()=>go(current+1));
     prev.disabled=current===0;next.disabled=current===route.length-1;nav.replaceChildren(prev,E("span","Можно пропустить; отметка не ставится автоматически.","muted"),next);
   }
+
+  // The challenge stays independent of chapter markers, exams and canonical LAB-001.
+  let missionIndex=0;
+  const missionState=PRACTICE_FIRST_CASES.map(()=>({seen:new Set(),output:[],solved:false,feedback:null,choice:null}));
+  function renderMission(){
+    const item=PRACTICE_FIRST_CASES[missionIndex],state=missionState[missionIndex];
+    const count=missionState.filter(x=>x.solved).length;
+    $("practice-score").textContent=count+" / "+missionState.length+" разобрано · эта вкладка";
+    const tabs=$("practice-cases");tabs.replaceChildren();
+    PRACTICE_FIRST_CASES.forEach((c,i)=>{
+      const label=E("span",c.tag,"practice-case-tag"),title=E("strong",c.title);
+      const button=B("",()=>{missionIndex=i;renderMission();$("practice-case-"+c.id)?.focus()},"practice-case");
+      button.id="practice-case-"+c.id;button.setAttribute("aria-pressed",String(i===missionIndex));
+      button.append(label,title,E("small",missionState[i].solved?"Разобран":c.signal));
+      tabs.append(button);
+    });
+    const details=E("div",undefined,"practice-workspace-grid"),left=E("div",undefined,"practice-brief"),right=E("div",undefined,"practice-terminal");
+    left.append(E("span","01 / СИТУАЦИЯ","course-eyebrow"),E("h3",item.title),E("p",item.brief));
+    const actions=E("div",undefined,"practice-commands");
+    item.commands.forEach((cmd,i)=>{
+      const run=B(cmd.label,()=>{if(!state.seen.has(i)){state.seen.add(i);state.output.push("$ "+cmd.label+"\n"+cmd.output)}renderMission();$("practice-command-"+i)?.focus()},"practice-command");
+      run.id="practice-command-"+i;run.setAttribute("aria-pressed",String(state.seen.has(i)));actions.append(run);
+    });
+    left.append(E("h4","Собери доказательства"),actions);
+    const ready=practiceFirstEvidence(item,state.seen);
+    const top=E("div",undefined,"practice-terminal-bar");top.append(E("span","●  ●  ●"),E("span","sandbox / read-only"));
+    const output=E("pre",state.output.length?state.output.join("\n\n"):"$ # Выбери диагностическую команду слева.\n# Здесь появится синтетический вывод.");
+    output.setAttribute("role","log");output.setAttribute("aria-live","polite");right.append(top,output);
+    details.append(left,right);
+    const decision=E("div",undefined,"practice-decision");
+    decision.append(E("span","02 / РЕШЕНИЕ","course-eyebrow"),E("h3","Какое действие обосновано?"),E("p",ready?"Данных достаточно. Выбери решение.":"Сначала собери два ключевых доказательства; дополнительные команды могут дать контекст.","muted"));
+    const options=E("div",undefined,"practice-choices");
+    item.choices.forEach((choice,i)=>{
+      const button=B(choice,()=>{const result=practiceFirstCheck(item,state.seen,i);if(!result)return;state.feedback=result;state.choice=i;state.solved=state.solved||result.correct;renderMission();$("practice-choice-"+i)?.focus()},"practice-choice");
+      button.id="practice-choice-"+i;button.disabled=!ready||state.solved;
+      button.setAttribute("aria-pressed",String(state.choice===i));if(state.choice===i)button.setAttribute("data-result",state.feedback.correct?"correct":"incorrect");options.append(button);
+    });
+    decision.append(options);
+    if(state.feedback){
+      const feedback=E("div",undefined,"practice-result");feedback.setAttribute("role","status");feedback.setAttribute("data-result",state.feedback.correct?"correct":"incorrect");
+      feedback.append(E("strong",state.feedback.correct?"Инженерное решение обосновано":"Пока не сходится с доказательствами"),E("p",state.feedback.feedback));
+      if(state.solved){feedback.append(E("p",item.outcome),A("Официальная документация ↗",item.source));const related=route.findIndex(x=>x.id==="intro:"+item.topic);if(related>=0)feedback.append(B("Углубить тему →",()=>go(related),"primary"))}
+      decision.append(feedback);
+    }
+    const reset=B("Начать этот кейс заново",()=>{missionState[missionIndex]={seen:new Set(),output:[],solved:false,feedback:null,choice:null};renderMission();$("practice-case-"+item.id)?.focus()},"practice-reset");
+    decision.append(reset);
+    $("practice-workspace").replaceChildren(details,decision);
+  }
+  renderMission();
+
   $("course-search").addEventListener("input",()=>{
     const query=$("course-search").value,results=$("course-search-results");
     results.replaceChildren();
