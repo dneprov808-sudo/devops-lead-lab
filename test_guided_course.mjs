@@ -96,6 +96,31 @@ function init(){
 }
 let ui=init(),root=ui["course-content"],weeks=ui["course-weeks"];
 assert.ok(root.textContent.includes("Linux / Bash"));
+assert.equal(ui["academy-home"].hidden,false);
+assert.equal(ui["academy-learn-layout"].hidden,true);
+ui["home-quick"].click();
+assert.equal(ui["terminal-lab"].hidden,false);
+assert.equal(ui["academy-home"].hidden,true);
+ui["terminal-check"].click();
+assert.ok(ui["terminal-result"].textContent.includes("Пока не зачтено"));
+const enterTerminal=command=>{ui["terminal-input"].value=command;ui["terminal-run"].click()};
+enterTerminal("help");
+assert.ok(ui["terminal-output"].textContent.includes("Поддерживаемые команды"));
+enterTerminal("chmod 644 /etc/academy-demo/app.conf");enterTerminal("systemctl restart academy-demo");enterTerminal("curl http://localhost:8080/health");
+ui["terminal-check"].click();
+assert.ok(ui["terminal-result"].textContent.includes("Пока не зачтено"));
+assert.equal(store.has("academy-site-terminal-permissions-v1"),false);
+enterTerminal("chmod 640 /etc/academy-demo/app.conf");enterTerminal("systemctl restart academy-demo");enterTerminal("curl http://localhost:8080/health");
+ui["terminal-check"].click();
+assert.ok(ui["terminal-result"].textContent.includes("Зачтено"));
+assert.equal(store.get("academy-site-terminal-permissions-v1"),"1");
+assert.equal(store.has("academy-site-reading-v1"),false);
+ui["terminal-reset"].click();
+assert.ok(ui["terminal-state"].textContent.includes("недоступен"));
+
+ui["mode-learn"].click();
+assert.equal(ui["academy-learn-layout"].hidden,false);
+assert.equal(ui["terminal-lab"].hidden,true);
 // New first-screen incident journey: actual click handlers and independent progress.
 const mission=()=>ui["practice-workspace"];
 const caseButtons=ui["practice-cases"];
