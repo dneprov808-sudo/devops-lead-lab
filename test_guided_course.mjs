@@ -96,6 +96,14 @@ function init(){
 }
 let ui=init(),root=ui["course-content"],weeks=ui["course-weeks"];
 assert.ok(root.textContent.includes("Linux / Bash"));
+assert.equal(ui["academy-home"].hidden,false);
+assert.equal(ui["academy-learn-layout"].hidden,true);
+ui["home-quick"].click();
+assert.equal(ui["terminal-lab"].hidden,false);
+assert.equal(ui["academy-home"].hidden,true);
+ui["mode-learn"].click();
+assert.equal(ui["academy-learn-layout"].hidden,false);
+assert.equal(ui["terminal-lab"].hidden,true);
 // New first-screen incident journey: actual click handlers and independent progress.
 const mission=()=>ui["practice-workspace"];
 const caseButtons=ui["practice-cases"];

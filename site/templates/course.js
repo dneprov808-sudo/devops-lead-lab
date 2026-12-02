@@ -118,6 +118,31 @@ function practiceFirstCheck(item,seen,choice){
   return {correct:choice===item.correct,feedback:item.feedback[choice]};
 }
 
+
+/* Virtual lab: no real shell, no eval, no network. Supported exact command grammar only. */
+const TERMINAL_MARK="academy-site-terminal-permissions-v1";
+function terminalInitial(){return {mode:"600",active:false,probed:false}}
+function terminalPassed(state){return state.mode==="640"&&state.active===true&&state.probed===true}
+function terminalExecute(state,raw){
+  const next={...state},command=String(raw).trim().replace(/\s+/g," ");
+  let output;
+  if(command==="help")output="Поддерживаемые команды:\n  ls -l /etc/academy-demo/app.conf\n  systemctl status academy-demo\n  journalctl -u academy-demo\n  chmod MODE /etc/academy-demo/app.conf\n  systemctl restart academy-demo\n  curl http://localhost:8080/health\n  help";
+  else if(command==="ls -l /etc/academy-demo/app.conf"){
+    const modes={"600":"-rw-------","640":"-rw-r-----","644":"-rw-r--r--","660":"-rw-rw----","777":"-rwxrwxrwx","000":"----------"};
+    output=modes[next.mode]+" 1 root demo 128 /etc/academy-demo/app.conf";
+  }else if(command==="systemctl status academy-demo")output="academy-demo.service\nUser: demo\nActive: "+(next.active?"active (running)":"failed (Result: exit-code)");
+  else if(command==="journalctl -u academy-demo")output=next.active?"academy-demo: service started":"academy-demo: open /etc/academy-demo/app.conf: Permission denied";
+  else if(/^chmod (?:0)?(600|640|644|660|777|000) \/etc\/academy-demo\/app\.conf$/.test(command)){
+    next.mode=command.match(/^chmod (?:0)?(600|640|644|660|777|000) /)[1];next.probed=false;output="Права изменены. Требуется актуальная проверка.";
+  }else if(command==="systemctl restart academy-demo"){
+    next.active=["640","644","660","777"].includes(next.mode);next.probed=false;
+    output=next.active?"academy-demo: started":"Job for academy-demo.service failed: Permission denied";
+  }else if(command==="curl http://localhost:8080/health"){
+    next.probed=next.active;output=next.active?"HTTP/1.1 200 OK\n{\"status\":\"ok\"}":"HTTP/1.1 503 Service Unavailable";
+  }else output="Команда не входит в эту симуляцию. Введи help для списка.";
+  return {state:next,output};
+}
+
 function courseInit(){
   const $=id=>document.getElementById(id);
   const data=JSON.parse($("dataset").textContent);
@@ -132,6 +157,8 @@ function courseInit(){
   const initialLink=typeof location!=="undefined"?courseLocation(route,location.hash):null;
   let current=initialLink?.index??courseStart(route,reading,saved),solved=new Set();
   let chapterPart=initialLink?.part??coursePart(parts[route[current].id]);
+  let view="home",terminal=terminalInitial(),terminalHistory=[],terminalHint=0,terminalComplete=false;
+  try{terminalComplete=localStorage.getItem(TERMINAL_MARK)==="1"}catch{}
   function savePreferences(){
     try{localStorage.setItem(COURSE_PARTS,JSON.stringify(parts));localStorage.setItem(COURSE_BOOKMARKS,JSON.stringify(bookmarks));return true}catch{return false}
   }
@@ -159,8 +186,20 @@ function courseInit(){
   function persist(){
     try{localStorage.setItem(COURSE_READING,JSON.stringify(reading));localStorage.setItem(COURSE_POSITION,route[current].id);stored=true}catch{stored=false}
   }
+  function showView(name,focus=false,writeHash=true){
+    if(!["home","learn","practice"].includes(name))return;
+    view=name;
+    $("academy-home").hidden=name!=="home";$("academy-learn-hero").hidden=name!=="learn";$("academy-learn-layout").hidden=name!=="learn";
+    $("terminal-lab").hidden=name!=="practice";$("practice-first").hidden=name!=="practice";
+    for(const mode of ["home","learn","practice"])$("mode-"+mode).setAttribute("aria-pressed",String(name===mode));
+    if(writeHash&&typeof history!=="undefined"&&typeof location!=="undefined"){
+      if(name==="learn")updateAddress();else {const hash=name==="practice"?"#practice":"";if(location.hash!==hash)try{history.pushState(null,"",location.pathname+location.search+hash)}catch{}}
+    }
+    if(focus){const target=$(name==="home"?"home-quick":name==="learn"?"course-resume":"terminal-input");target.focus({preventScroll:true});$(name==="home"?"academy-home":name==="learn"?"academy-learn-hero":"terminal-lab").scrollIntoView({block:"start",behavior:motion()})}
+  }
   function go(index,focus=true,linkedPart=null,fromHistory=false){
     if(!Number.isInteger(index)||index<0||index>=route.length)return;
+    showView("learn",false,false);
     current=index;chapterPart=route[current].kind==="chapter"?(linkedPart===null?coursePart(parts[route[current].id]):coursePart(linkedPart)):0;
     $("course-search").value="";$("course-search-results").replaceChildren();$("course-part-status").textContent="";$("course-link-field").hidden=true;
     if(route[current].kind==="chapter"){parts[route[current].id]=chapterPart;savePreferences()}persist();
@@ -325,6 +364,10 @@ function courseInit(){
   function render(){
     const s=route[current],stats=courseStats(route,reading),percent=stats.total?Math.round(stats.done/stats.total*100):0;
     $("course-count").textContent=stats.done+" / "+stats.total;
+    $("home-course-count").textContent=data.course.modules.length+" недель · "+stats.total+" глав";
+    $("home-progress").textContent=stats.done+" из "+stats.total+" глав отмечено";
+    $("home-terminal-progress").textContent=terminalComplete?"Виртуальная задача Linux пройдена в этом браузере":"Виртуальная задача Linux ещё не пройдена";
+    $("home-resume").textContent=stats.done?"Продолжить с последнего шага →":"Начать учебный маршрут →";
     const weekStats=courseStats(route.filter(x=>x.module.id===s.module.id),reading);
     $("course-week-progress").textContent="Неделя "+s.module.week+": "+weekStats.done+" из "+weekStats.total+" глав";
     $("course-bookmark").setAttribute("aria-pressed",String(bookmarks.includes(s.id)));
@@ -420,7 +463,41 @@ function courseInit(){
     $("practice-workspace").replaceChildren(details,decision);
   }
   renderMission();
-  $("practice-start").addEventListener("click",()=>{$("practice-first").scrollIntoView({block:"start",behavior:motion()});$("practice-command-0")?.focus({preventScroll:true})});
+  function terminalDraw(){
+    $("terminal-output").textContent=terminalHistory.length?terminalHistory.join("\n\n"):"$ # Введи help, чтобы увидеть доступные команды.";
+    $("terminal-state").textContent=terminal.active?"Сервис запущен":"Сервис недоступен";
+    $("terminal-state").setAttribute("data-state",terminal.active?"up":"down");
+  }
+  function runTerminal(){
+    const input=$("terminal-input"),raw=String(input.value||"").trim();if(!raw)return;
+    const result=terminalExecute(terminal,raw);terminal=result.state;
+    terminalHistory.push("$ "+raw+"\n"+result.output);terminalHistory=terminalHistory.slice(-18);
+    input.value="";$("terminal-result").textContent="";terminalDraw();input.focus();
+  }
+  $("terminal-run").addEventListener("click",runTerminal);
+  $("terminal-input").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();runTerminal()}});
+  $("terminal-hint").addEventListener("click",()=>{
+    const hints=["Сопоставь статус службы, её пользователя и ошибки в журнале.","Проверь владельца, группу и режим файла. Какие права нужны группе, чтобы читать конфигурацию?","После исправления прав перезапусти службу, затем выполни HTTP-проверку."];
+    $("terminal-hint-text").textContent=hints[Math.min(terminalHint,hints.length-1)];terminalHint++;
+  });
+  $("terminal-reset").addEventListener("click",()=>{terminal=terminalInitial();terminalHistory=[];terminalHint=0;$("terminal-hint-text").textContent="";$("terminal-result").textContent="";terminalDraw()});
+  $("terminal-check").addEventListener("click",()=>{
+    if(!terminalPassed(terminal)){$("terminal-result").textContent="Пока не зачтено. "+(terminal.mode!=="640"?"Проверь минимально необходимые права. ":!terminal.active?"Служба не запущена. ":"Проверь HTTP после последнего изменения.");return}
+    terminalComplete=true;let persisted=false;try{localStorage.setItem(TERMINAL_MARK,"1");persisted=true}catch{}
+    $("terminal-result").textContent="Зачтено: права, служба и HTTP-проверка соответствуют условиям. "+(persisted?"Отметка сохранена в браузере.":"Отметка только в текущей сессии.");
+    $("home-terminal-progress").textContent="Виртуальная задача Linux пройдена в этом браузере";
+  });
+  $("terminal-theory").addEventListener("click",()=>go(route.findIndex(s=>s.id==="intro:linux")));
+  terminalDraw();
+  for(const name of ["home","learn","practice"])$("mode-"+name).addEventListener("click",()=>showView(name,true));
+  for(const id of ["home-quick","home-terminal"])$(id).addEventListener("click",()=>showView("practice",true));
+  for(const id of ["home-resume","home-learning"])$(id).addEventListener("click",()=>go(current,true,chapterPart));
+  for(const id of ["home-cases","practice-start"])$(id).addEventListener("click",()=>{showView("practice");$("practice-first").scrollIntoView({block:"start",behavior:motion()});$("practice-command-0")?.focus({preventScroll:true})});
+  const topicList=$("home-topics");
+  for(const m of data.course.modules)for(const t of m.topics){
+    const step=route.find(x=>x.id==="intro:"+t.id);
+    topicList.append(B(step.guide.topic,()=>go(route.indexOf(step)),"home-topic"));
+  }
 
   $("course-search").addEventListener("input",()=>{
     const query=$("course-search").value,results=$("course-search-results");
@@ -450,7 +527,7 @@ function courseInit(){
     catch{const field=$("course-link-field");field.hidden=false;field.value=url.href;field.focus();field.select();$("course-part-status").textContent="Скопируй выделенную ссылку вручную"}
   });
   if(typeof window!=="undefined")window.addEventListener("hashchange",()=>{
-    const target=courseLocation(route,location.hash);if(target&&(target.index!==current||target.part!==chapterPart))go(target.index,true,target.part,true);
+    const target=courseLocation(route,location.hash);if(target){if(view!=="learn"||target.index!==current||target.part!==chapterPart)go(target.index,true,target.part,true)}else showView(location.hash==="#practice"?"practice":"home",false,false);
   });
   const toggle=$("course-route-toggle"),rail=$("course-route");
   const toggleRail=()=>setRail(!rail.hidden,true);
@@ -459,7 +536,7 @@ function courseInit(){
   setRail(initialHidden);
   document.addEventListener?.("keydown",event=>{
     if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"&&!event.altKey){
-      event.preventDefault();setRail(false);$("course-search").focus();
+      event.preventDefault();showView("learn");setRail(false);$("course-search").focus();
     }
   });
   $("course-search").addEventListener("keydown",event=>{
@@ -467,6 +544,6 @@ function courseInit(){
     if(event.key==="Enter"){const result=courseSearch(route,$("course-search").value)[0];if(result){event.preventDefault();go(route.indexOf(result))}}
   });
   if(initialLink){if(route[current].kind==="chapter"){parts[route[current].id]=chapterPart;savePreferences()}persist()}
-  updateAddress(true);render();
+  showView(initialLink?"learn":typeof location!=="undefined"&&location.hash==="#practice"?"practice":"home",false,false);render();
 }
 if(typeof document!=="undefined")courseInit();

@@ -45,6 +45,23 @@ def main():
                             route.abort()
                     context.route("**/*", route_request)
                     page.goto(origin + "/", wait_until="domcontentloaded")
+                    expect(page.locator("#academy-home")).to_be_visible()
+                    expect(page.locator("#academy-learn-layout")).to_be_hidden()
+                    expect(page.locator("#practice-first")).to_be_hidden()
+                    page.locator("#home-quick").click()
+                    expect(page.locator("#terminal-lab")).to_be_visible()
+                    page.locator("#terminal-check").click()
+                    expect(page.locator("#terminal-result")).to_contain_text("Пока не зачтено")
+                    for command in ("ls -l /etc/academy-demo/app.conf", "chmod 644 /etc/academy-demo/app.conf", "systemctl restart academy-demo", "curl http://localhost:8080/health"):
+                        page.locator("#terminal-input").fill(command)
+                        page.locator("#terminal-input").press("Enter")
+                    page.locator("#terminal-check").click()
+                    expect(page.locator("#terminal-result")).to_contain_text("Пока не зачтено")
+                    for command in ("chmod 640 /etc/academy-demo/app.conf", "systemctl restart academy-demo", "curl http://localhost:8080/health"):
+                        page.locator("#terminal-input").fill(command)
+                        page.locator("#terminal-run").click()
+                    page.locator("#terminal-check").click()
+                    expect(page.locator("#terminal-result")).to_contain_text("Зачтено")
                     expect(page.locator("#practice-title")).to_contain_text("дежурстве")
                     expect(page.locator("#practice-score")).to_contain_text("0 / 3")
                     expect(page.locator("#practice-choice-1")).to_be_disabled()
@@ -59,6 +76,8 @@ def main():
                     page.locator("#practice-choice-1").click()
                     expect(page.locator("#practice-score")).to_contain_text("1 / 3")
                     expect(page.locator(".practice-result")).to_contain_text("Инженерное решение обосновано")
+                    page.locator("#mode-learn").click()
+                    expect(page.locator("#terminal-lab")).to_be_hidden()
                     expect(page.locator("#course-count")).to_have_text(f"0 / {n}")
                     expect(page.locator("#course-content h2")).to_contain_text("Linux")
                     expect(page.locator(".site-navigation a[aria-current=page]")).to_have_text("Курс")
@@ -147,6 +166,10 @@ def main():
                     page.reload(wait_until="domcontentloaded")
                     expect(page.locator("html")).to_have_attribute("data-theme", "light")
                     page.set_viewport_size({"width": 390, "height": 844})
+                    page.locator("#mode-practice").click()
+                    expect(page.locator("#terminal-lab")).to_be_visible()
+                    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Practice mobile overflow"
+                    page.locator("#mode-learn").click()
                     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Horizontal overflow on mobile"
                     # Exercise all four pages at desktop, tablet and phone widths in both themes.
                     for theme in ("dark", "light"):
@@ -159,6 +182,7 @@ def main():
                                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), (route, theme, width)
                     page.emulate_media(reduced_motion="reduce")
                     page.goto(origin + "/index.html", wait_until="domcontentloaded")
+                    page.locator("#mode-learn").click()
                     assert page.locator("#course-content > h2").evaluate("(node) => getComputedStyle(node).animationName") == "none"
                     assert not errors, errors
                     assert not external, external
