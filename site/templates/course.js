@@ -365,6 +365,11 @@ function courseInit(){
     const s=route[current],stats=courseStats(route,reading),percent=stats.total?Math.round(stats.done/stats.total*100):0;
     $("course-count").textContent=stats.done+" / "+stats.total;
     $("home-course-count").textContent=data.course.modules.length+" недель · "+stats.total+" глав";
+    $("home-topic-total").textContent=String(data.guides.length);
+    $("home-chapter-total").textContent=String(stats.total);
+    $("home-scenario-total").textContent=String(route.filter(x=>x.kind==="scenario").length);
+    $("home-progress-fill").style.width=percent+"%";$("home-progress-meter").setAttribute("aria-valuenow",String(percent));
+    renderHomeTopics();
     $("home-progress").textContent=stats.done+" из "+stats.total+" глав отмечено";
     $("home-terminal-progress").textContent=terminalComplete?"Виртуальная задача Linux пройдена в этом браузере":"Виртуальная задача Linux ещё не пройдена";
     $("home-resume").textContent=stats.done?"Продолжить с последнего шага →":"Начать учебный маршрут →";
@@ -467,6 +472,10 @@ function courseInit(){
     $("terminal-output").textContent=terminalHistory.length?terminalHistory.join("\n\n"):"$ # Введи help, чтобы увидеть доступные команды.";
     $("terminal-state").textContent=terminal.active?"Сервис запущен":"Сервис недоступен";
     $("terminal-state").setAttribute("data-state",terminal.active?"up":"down");
+    const criteria=[["permission",terminal.mode==="640","Права доступа"],["service",terminal.active,"Служба запущена"],["probe",terminal.probed&&terminal.active,"HTTP-проверка"]];
+    $("terminal-criteria-count").textContent="КРИТЕРИИ · "+criteria.filter(x=>x[1]).length+" / 3";
+    for(const [key,ok,label] of criteria){const el=$("terminal-criteria-"+key);el.setAttribute("data-met",String(ok));el.textContent=(ok?"✓ ":"○ ")+label+(ok?" — выполнено":" — ожидается")}
+    const log=$("terminal-output");if(typeof log.scrollHeight==="number")log.scrollTop=log.scrollHeight;
   }
   function runTerminal(){
     const input=$("terminal-input"),raw=String(input.value||"").trim();if(!raw)return;
@@ -490,14 +499,38 @@ function courseInit(){
   $("terminal-theory").addEventListener("click",()=>go(route.findIndex(s=>s.id==="intro:linux")));
   terminalDraw();
   for(const name of ["home","learn","practice"])$("mode-"+name).addEventListener("click",()=>showView(name,true));
-  for(const id of ["home-quick","home-terminal"])$(id).addEventListener("click",()=>showView("practice",true));
+  for(const id of ["home-quick","home-terminal","home-practice-repeat"])$(id).addEventListener("click",()=>showView("practice",true));
   for(const id of ["home-resume","home-learning"])$(id).addEventListener("click",()=>go(current,true,chapterPart));
   for(const id of ["home-cases","practice-start"])$(id).addEventListener("click",()=>{showView("practice");$("practice-first").scrollIntoView({block:"start",behavior:motion()});$("practice-command-0")?.focus({preventScroll:true})});
-  const topicList=$("home-topics");
-  for(const m of data.course.modules)for(const t of m.topics){
-    const step=route.find(x=>x.id==="intro:"+t.id);
-    topicList.append(B(step.guide.topic,()=>go(route.indexOf(step)),"home-topic"));
+  const topicList=$("home-topics"),groupControl=$("home-topic-group"),topicSearch=$("home-topic-search");
+  const groups=["Системы и сети","Платформа и доставка","Данные и очереди","Наблюдаемость и SRE","Архитектура и управление"];
+  const groupTones=["cyan","violet","amber","green","rose"];
+  for(const group of [...new Set(data.manifest.map(x=>x.group))]){
+    const option=E("option",group);option.value=group;groupControl.append(option);
   }
+  function renderHomeTopics(){
+    const query=String(topicSearch.value||"").trim().toLocaleLowerCase("ru-RU"),group=groupControl.value||"";
+    topicList.replaceChildren();
+    let count=0;
+    for(const m of data.course.modules)for(const t of m.topics){
+      const step=route.find(x=>x.id==="intro:"+t.id),entry=data.manifest.find(x=>x.id===t.id);
+      if(!entry)continue;
+      if(group&&entry.group!==group)continue;
+      if(query&&![entry.title,entry.aliases,entry.id,step.guide.topic].join(" ").toLocaleLowerCase("ru-RU").includes(query))continue;
+      count++;
+      const stat=courseStats(route.filter(x=>x.topic.id===t.id),reading);
+      const button=B("",()=>go(route.indexOf(step)),"home-topic");
+      button.setAttribute("data-tone",groupTones[groups.indexOf(entry.group)]||"violet");
+      const mark=E("span",entry.mark,"topic-mark");mark.setAttribute("aria-hidden","true");
+      const title=E("strong",step.guide.topic),desc=E("small",entry.group+" · "+stat.total+" глав");
+      const text=E("span",undefined,"topic-text");text.append(title,desc);
+      const meter=E("span",undefined,"topic-meter"),fill=E("span");fill.style.width=(stat.total?stat.done/stat.total*100:0)+"%";meter.append(fill);meter.setAttribute("aria-hidden","true");
+      const progress=E("span",stat.done+" / "+stat.total+" отмечено","topic-progress");
+      button.append(mark,text,progress,meter);topicList.append(button);
+    }
+    $("home-topic-results").textContent=count?"Найдено: "+count:"Нет совпадений. Измени поиск или направление.";
+  }
+  topicSearch.addEventListener("input",renderHomeTopics);groupControl.addEventListener("change",renderHomeTopics);
 
   $("course-search").addEventListener("input",()=>{
     const query=$("course-search").value,results=$("course-search-results");

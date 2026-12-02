@@ -132,3 +132,35 @@ html .hero h1{letter-spacing:-.045em;font-weight:760}
 html .hero{border-radius:18px}
 html button{transition:background-color .15s ease,border-color .15s ease,color .15s ease}
 @media(prefers-reduced-motion:reduce){html button{transition:none}}
+
+/* Academy Spectrum — shared visual language, local CSS only. */
+html{--canvas:#0b1020;--surface:#141b30;--raised:#1c2540;--ink:#f3f5ff;--dim:#b6c1df;--line:#364362;--accent:#c5b5ff;--accent-bg:#30274d;--accent-ink:#201441;--link:#9fcbff;--focus:#d0bbff;--code-bg:#0d1426;--warning:#ffd0a1;--warning-bg:#3a2b28;--positive:#6ce8bc;--positive-bg:#163b35;--negative:#ffb1b8;--negative-bg:#412637;--cyan:#76deff;--amber:#ffd18a;--rose:#ffb0ca;--shadow:0 12px 32px #0003;--radius:18px}
+html[data-theme=light]{--canvas:#f3f5fc;--surface:#fff;--raised:#edf0fa;--ink:#202846;--dim:#53617d;--line:#cbd4e8;--accent:#6333c6;--accent-bg:#ede7ff;--accent-ink:#fff;--link:#235da7;--focus:#6333c6;--warning:#85430f;--warning-bg:#fff0dd;--positive:#086a50;--positive-bg:#e1f6ed;--negative:#a62d49;--negative-bg:#fce5eb;--cyan:#126c8d;--amber:#8d500e;--rose:#9f3567;--shadow:0 12px 32px #2738670d}
+html body{background:radial-gradient(ellipse at 82% 0%,var(--accent-bg),transparent 36rem),var(--canvas)}
+html .site-mark{background:linear-gradient(145deg,#bba3ff,#6f68e9);color:#171130;box-shadow:0 4px 18px #8272ec38,0 0 0 3px var(--accent-bg);border-radius:13px;width:42px;height:42px}
+html .site-navigation{background:var(--surface);padding:7px;gap:4px;border-radius:15px;box-shadow:0 6px 24px #0001}
+html .site-navigation a[aria-current=page]{border-color:transparent;background:var(--accent-bg);color:var(--accent)}
+html button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:0 5px 16px #7758dd35}
+html button.primary:hover:not(:disabled){box-shadow:0 0 0 3px var(--accent-bg),0 8px 20px #7758dd35}
+html :is(.panel,.card,.stat){border-radius:18px}
+html .card{position:relative;overflow:hidden;padding:22px}
+html .card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--cyan))}
+html .card:nth-child(3n+2)::before{background:linear-gradient(90deg,var(--cyan),var(--positive))}
+html .card:nth-child(3n)::before{background:linear-gradient(90deg,var(--amber),var(--rose))}
+html .card h3{line-height:1.35}
+html .card:hover{border-color:var(--accent);box-shadow:var(--shadow)}
+html .card .pill{align-self:flex-start;border-radius:999px;font-weight:600}
+html .hero{border-radius:22px;background:linear-gradient(120deg,var(--surface) 30%,var(--accent-bg));padding:clamp(20px,3vw,34px)}
+html .hero h1{font-size:clamp(28px,3.8vw,44px);line-height:1.12}
+html .stat strong,html .stat b{color:var(--accent)}
+html .stat:nth-child(3n+2) :is(strong,b){color:var(--cyan)}
+html .stat:nth-child(3n) :is(strong,b){color:var(--positive)}
+html :is(.progress span,.course-meter>div){background:linear-gradient(90deg,var(--accent),var(--cyan))}
+html :is(.feedback,.course-feedback){background:var(--positive-bg);color:var(--ink);border-color:var(--positive)}
+html .course-feedback[data-result=incorrect]{background:var(--negative-bg);color:var(--negative);border-color:var(--negative)}
+html .flow .node{border-left:3px solid var(--accent)}
+html .flow .node:nth-of-type(4n+3){border-left-color:var(--cyan)}
+html #main.panel textarea{background:var(--raised);border-radius:12px}
+html .site-tools-menu{box-shadow:var(--shadow)}
+@media(max-width:680px){html .site-mark{width:34px;height:34px}html .site-navigation{padding:5px}html .card{padding:17px}}
+@media print{html body{background:#fff!important}html .card::before{display:none}}
