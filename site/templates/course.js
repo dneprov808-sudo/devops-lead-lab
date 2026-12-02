@@ -393,7 +393,8 @@ function courseInit(){
       const run=B(cmd.label,()=>{if(!state.seen.has(i)){state.seen.add(i);state.output.push("$ "+cmd.label+"\n"+cmd.output)}renderMission();$("practice-command-"+i)?.focus()},"practice-command");
       run.id="practice-command-"+i;run.setAttribute("aria-pressed",String(state.seen.has(i)));actions.append(run);
     });
-    left.append(E("h4","Собери доказательства"),actions);
+    const evidenceCount=item.commands.filter((cmd,i)=>cmd.evidence&&state.seen.has(i)).length;
+    left.append(E("h4","Собери доказательства"),E("p","Ключевые свидетельства: "+evidenceCount+" / 2","practice-evidence-count"),actions);
     const ready=practiceFirstEvidence(item,state.seen);
     const top=E("div",undefined,"practice-terminal-bar");top.append(E("span","●  ●  ●"),E("span","sandbox / read-only"));
     const output=E("pre",state.output.length?state.output.join("\n\n"):"$ # Выбери диагностическую команду слева.\n# Здесь появится синтетический вывод.");
@@ -403,13 +404,13 @@ function courseInit(){
     decision.append(E("span","02 / РЕШЕНИЕ","course-eyebrow"),E("h3","Какое действие обосновано?"),E("p",ready?"Данных достаточно. Выбери решение.":"Сначала собери два ключевых доказательства; дополнительные команды могут дать контекст.","muted"));
     const options=E("div",undefined,"practice-choices");
     item.choices.forEach((choice,i)=>{
-      const button=B(choice,()=>{const result=practiceFirstCheck(item,state.seen,i);if(!result)return;state.feedback=result;state.choice=i;state.solved=state.solved||result.correct;renderMission();$("practice-choice-"+i)?.focus()},"practice-choice");
+      const button=B(choice,()=>{const result=practiceFirstCheck(item,state.seen,i);if(!result)return;state.feedback=result;state.choice=i;state.solved=state.solved||result.correct;renderMission();if(state.solved)$("practice-feedback")?.focus();else $("practice-choice-"+i)?.focus()},"practice-choice");
       button.id="practice-choice-"+i;button.disabled=!ready||state.solved;
       button.setAttribute("aria-pressed",String(state.choice===i));if(state.choice===i)button.setAttribute("data-result",state.feedback.correct?"correct":"incorrect");options.append(button);
     });
     decision.append(options);
     if(state.feedback){
-      const feedback=E("div",undefined,"practice-result");feedback.setAttribute("role","status");feedback.setAttribute("data-result",state.feedback.correct?"correct":"incorrect");
+      const feedback=E("div",undefined,"practice-result");feedback.id="practice-feedback";feedback.tabIndex=-1;feedback.setAttribute("role","status");feedback.setAttribute("data-result",state.feedback.correct?"correct":"incorrect");
       feedback.append(E("strong",state.feedback.correct?"Инженерное решение обосновано":"Пока не сходится с доказательствами"),E("p",state.feedback.feedback));
       if(state.solved){feedback.append(E("p",item.outcome),A("Официальная документация ↗",item.source));const related=route.findIndex(x=>x.id==="intro:"+item.topic);if(related>=0)feedback.append(B("Углубить тему →",()=>go(related),"primary"))}
       decision.append(feedback);
@@ -419,6 +420,7 @@ function courseInit(){
     $("practice-workspace").replaceChildren(details,decision);
   }
   renderMission();
+  $("practice-start").addEventListener("click",()=>{$("practice-first").scrollIntoView({block:"start",behavior:motion()});$("practice-command-0")?.focus({preventScroll:true})});
 
   $("course-search").addEventListener("input",()=>{
     const query=$("course-search").value,results=$("course-search-results");

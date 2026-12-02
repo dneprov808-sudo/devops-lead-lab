@@ -221,3 +221,7 @@ html .practice-reset{margin-top:10px;font-size:12px;padding:6px 10px;min-height:
 .course-outcome-card p{font-size:16px;margin:7px 0 12px;font-weight:550}
 @media(max-width:900px){.practice-workspace-grid{grid-template-columns:minmax(0,1fr)}.practice-terminal pre{min-height:120px}.practice-case{padding:10px!important}}
 @media(max-width:600px){html .course-hero{grid-template-columns:minmax(0,1fr);gap:12px}.practice-cases{grid-template-columns:minmax(0,1fr)}html .practice-case{min-height:0}.practice-first{border-radius:14px}.practice-head{margin-bottom:12px}.practice-terminal-bar{flex-wrap:wrap}.practice-brief,.practice-decision{padding:13px}}
+
+.practice-first{scroll-margin-top:90px}
+.practice-brief .practice-evidence-count{color:var(--accent);font-size:12px;font-weight:650;margin:0 0 8px}
+@media(max-width:900px){.practice-first{scroll-margin-top:16px}}
