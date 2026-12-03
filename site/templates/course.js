@@ -511,7 +511,7 @@ function courseInit(){
     $("terminal-criteria-count").textContent="КРИТЕРИИ · "+criteria.filter(x=>x[1]).length+" / 3";
     for(const [key,ok,label] of criteria){const el=$("terminal-criteria-"+key);el.setAttribute("data-met",String(ok));el.textContent=(ok?"✓ ":"○ ")+label+(ok?" — выполнено":" — ожидается")}
     const passed=terminalChecked&&terminalPassed(terminal);
-    const missing=criteria.filter(x=>!x[1]).map(x=>x[2].toLocaleLowerCase("ru-RU"));
+    const missing=criteria.filter(x=>!x[1]).map(x=>x[2]);
     const feedback=$("terminal-result");
     const message=!terminalChecked?"":passed
       ?"Зачтено: выполнены все три условия. "+(terminalSaved?"Результат сохранён в браузере.":"Результат только в этой вкладке.")
