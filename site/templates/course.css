@@ -273,7 +273,6 @@ html #terminal-input{background:#121d2b;color:#eaf1f8;border:1px solid #35485c;m
 html #terminal-run{font-size:12px;flex:none;background:#20384a;color:#eaf1f8;border-color:#516b83}
 .terminal-feedback{display:flex;align-items:flex-start;gap:8px;flex-direction:column;padding:10px;border-top:1px solid #35485c}
 .terminal-feedback p{font-size:14px;margin:0;color:#d9ebf3}
-.terminal-feedback p:empty{display:none}
 @media(max-width:600px){
   html #terminal-input{font-size:16px;scroll-margin-block:16px 70px}
   #terminal-output{min-height:0;height:clamp(72px,23dvh,180px);flex:none}

@@ -25,7 +25,13 @@ def first_practice(page, origin, screenshots=None):
     if screenshots:
         page.screenshot(path=screenshots / "01-home.png")
 
-    page.evaluate("localStorage.setItem('academy-site-reading-v1', '{}')")
+    chapter = page.locator("#dataset").evaluate(
+        "(node) => JSON.parse(node.textContent).guides.find(g => g.id === 'linux').chapters[0].id"
+    )
+    page.evaluate(
+        "(id) => localStorage.setItem('academy-site-reading-v1', JSON.stringify({seen:[id],last:null}))",
+        chapter,
+    )
     home.click()
     expect(page).to_have_url(origin + "/#practice")
     expect(page.locator("#terminal-title")).to_be_focused()
@@ -76,7 +82,7 @@ def first_practice(page, origin, screenshots=None):
     page.reload(wait_until="domcontentloaded")
     expect(result).to_have_text("")
     expect(page.locator("#terminal-criteria-count")).to_contain_text("0 / 3")
-    assert page.evaluate("localStorage.getItem('academy-site-reading-v1')") == "{}"
+    assert page.evaluate("JSON.parse(localStorage.getItem('academy-site-reading-v1')).seen") == [chapter]
     assert page.evaluate("localStorage.getItem('academy-site-terminal-permissions-v1')") is None
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
