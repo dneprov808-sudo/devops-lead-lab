@@ -271,8 +271,13 @@ html .home-topic{font-size:13px;background:var(--raised);border-radius:8px;paddi
 .terminal-input-row label{color:#a1e9d1;font-family:ui-monospace,monospace}
 html #terminal-input{background:#121d2b;color:#eaf1f8;border:1px solid #35485c;min-width:0;width:100%;font:13px ui-monospace,monospace;padding:10px}
 html #terminal-run{font-size:12px;flex:none;background:#20384a;color:#eaf1f8;border-color:#516b83}
-.terminal-footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:16px}
-.terminal-footer p{width:100%;font-size:14px;margin:4px 0 0;color:var(--ink)}
+.terminal-feedback{display:flex;align-items:flex-start;gap:8px;flex-direction:column;padding:10px;border-top:1px solid #35485c}
+.terminal-feedback p{font-size:14px;margin:0;color:#d9ebf3}
+@media(max-width:600px){
+  html #terminal-input{font-size:16px;scroll-margin-block:16px 70px}
+  #terminal-output{min-height:0;height:clamp(72px,23dvh,180px);flex:none}
+  .terminal-input-row button,.terminal-feedback button{min-height:44px}
+}
 @media(max-width:900px){.welcome-grid,.terminal-grid{grid-template-columns:minmax(0,1fr)}.home-paths{grid-template-columns:minmax(0,1fr)}html .home-path{min-height:0}.welcome-copy h1{max-width:21ch}.terminal-lab{scroll-margin-top:15px}}
 @media(max-width:600px){.academy-modebar{width:100%}html .academy-modebar button{flex:1 1 auto;padding:7px;font-size:12px}.welcome-grid{padding:18px;border-radius:16px}.home-topic-panel{padding:16px}.home-footnote a{margin-left:0}.terminal-input-row{flex-wrap:wrap}.terminal-input-row input{flex:1 1 60%}.terminal-input-row button{margin-left:auto}}
 
