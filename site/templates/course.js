@@ -121,6 +121,24 @@ function practiceFirstCheck(item,seen,choice){
 
 /* Virtual lab: no real shell, no eval, no network. Supported exact command grammar only. */
 const TERMINAL_MARK="academy-site-terminal-permissions-v1";
+const TERMINAL_ATTEMPT="academy-site-terminal-attempt-v1";
+const TERMINAL_HINTS=[
+  "Сопоставь статус службы, её пользователя и ошибки в журнале.",
+  "Проверь владельца, группу и режим файла. Какие права нужны группе, чтобы читать конфигурацию?",
+  "После исправления прав перезапусти службу, затем выполни HTTP-проверку."
+];
+function terminalRestore(raw){
+  const fresh={state:terminalInitial(),checked:false,hint:0};
+  try{
+    const saved=JSON.parse(raw);
+    if(!saved||!["600","640","644","660","777","000"].includes(saved.mode)
+      ||typeof saved.active!=="boolean"||typeof saved.probed!=="boolean"
+      ||(saved.probed&&!saved.active))return fresh;
+    return {state:{mode:saved.mode,active:saved.active,probed:saved.probed},
+      checked:saved.checked===true,
+      hint:Number.isInteger(saved.hint)?Math.min(TERMINAL_HINTS.length,Math.max(0,saved.hint)):0};
+  }catch{return fresh}
+}
 function terminalInitial(){return {mode:"600",active:false,probed:false}}
 function terminalPassed(state){return state.mode==="640"&&state.active===true&&state.probed===true}
 function terminalExecute(state,raw){
@@ -157,8 +175,14 @@ function courseInit(){
   const initialLink=typeof location!=="undefined"?courseLocation(route,location.hash):null;
   let current=initialLink?.index??courseStart(route,reading,saved),solved=new Set();
   let chapterPart=initialLink?.part??coursePart(parts[route[current].id]);
-  let view="home",terminal=terminalInitial(),terminalHistory=[],terminalHint=0,terminalComplete=false;
-  try{terminalComplete=localStorage.getItem(TERMINAL_MARK)==="1"}catch{}
+  let restored=terminalRestore(null),terminalComplete=false,terminalSaved=false;
+  try{
+    const raw=localStorage.getItem(TERMINAL_ATTEMPT);
+    restored=terminalRestore(raw);
+    terminalSaved=raw!==null;
+    terminalComplete=localStorage.getItem(TERMINAL_MARK)==="1"||(restored.checked&&terminalPassed(restored.state));
+  }catch{}
+  let view="home",terminal=restored.state,terminalHistory=[],terminalHint=restored.hint,terminalChecked=restored.checked;
   function savePreferences(){
     try{localStorage.setItem(COURSE_PARTS,JSON.stringify(parts));localStorage.setItem(COURSE_BOOKMARKS,JSON.stringify(bookmarks));return true}catch{return false}
   }
@@ -195,7 +219,7 @@ function courseInit(){
     if(writeHash&&typeof history!=="undefined"&&typeof location!=="undefined"){
       if(name==="learn")updateAddress();else {const hash=name==="practice"?"#practice":"";if(location.hash!==hash)try{history.pushState(null,"",location.pathname+location.search+hash)}catch{}}
     }
-    if(focus){const target=$(name==="home"?"home-quick":name==="learn"?"course-resume":"terminal-input");target.focus({preventScroll:true});$(name==="home"?"academy-home":name==="learn"?"academy-learn-hero":"terminal-lab").scrollIntoView({block:"start",behavior:motion()})}
+    if(focus){const target=$(name==="home"?"home-quick":name==="learn"?"course-resume":"terminal-title");target.focus({preventScroll:true});$(name==="home"?"academy-home":name==="learn"?"academy-learn-hero":"terminal-lab").scrollIntoView({block:"start",behavior:motion()})}
   }
   function go(index,focus=true,linkedPart=null,fromHistory=false){
     if(!Number.isInteger(index)||index<0||index>=route.length)return;
@@ -371,7 +395,7 @@ function courseInit(){
     $("home-progress-fill").style.width=percent+"%";$("home-progress-meter").setAttribute("aria-valuenow",String(percent));
     renderHomeTopics();
     $("home-progress").textContent=stats.done+" из "+stats.total+" глав отмечено";
-    $("home-terminal-progress").textContent=terminalComplete?"Виртуальная задача Linux пройдена в этом браузере":"Виртуальная задача Linux ещё не пройдена";
+    terminalHome();
     $("home-resume").textContent=stats.done?"Продолжить с последнего шага →":"Начать учебный маршрут →";
     const weekStats=courseStats(route.filter(x=>x.module.id===s.module.id),reading);
     $("course-week-progress").textContent="Неделя "+s.module.week+": "+weekStats.done+" из "+weekStats.total+" глав";
@@ -468,33 +492,62 @@ function courseInit(){
     $("practice-workspace").replaceChildren(details,decision);
   }
   renderMission();
+  function terminalHome(){
+    $("home-terminal-progress").textContent=terminalComplete?"Виртуальная задача Linux пройдена":"Виртуальная задача Linux ещё не пройдена";
+  }
+  function saveTerminal(){
+    try{
+      // Store simulation state only, not commands or terminal output.
+      localStorage.setItem(TERMINAL_ATTEMPT,JSON.stringify({...terminal,checked:terminalChecked,hint:terminalHint}));
+      terminalSaved=true;
+    }catch{terminalSaved=false}
+  }
   function terminalDraw(){
     $("terminal-output").textContent=terminalHistory.length?terminalHistory.join("\n\n"):"$ # Введи help, чтобы увидеть доступные команды.";
+    $("terminal-hint-text").textContent=terminalHint?TERMINAL_HINTS[terminalHint-1]:"";
     $("terminal-state").textContent=terminal.active?"Сервис запущен":"Сервис недоступен";
     $("terminal-state").setAttribute("data-state",terminal.active?"up":"down");
     const criteria=[["permission",terminal.mode==="640","Права доступа"],["service",terminal.active,"Служба запущена"],["probe",terminal.probed&&terminal.active,"HTTP-проверка"]];
     $("terminal-criteria-count").textContent="КРИТЕРИИ · "+criteria.filter(x=>x[1]).length+" / 3";
     for(const [key,ok,label] of criteria){const el=$("terminal-criteria-"+key);el.setAttribute("data-met",String(ok));el.textContent=(ok?"✓ ":"○ ")+label+(ok?" — выполнено":" — ожидается")}
+    const passed=terminalChecked&&terminalPassed(terminal);
+    const missing=criteria.filter(x=>!x[1]).map(x=>x[2].toLocaleLowerCase("ru-RU"));
+    const feedback=$("terminal-result");
+    const message=!terminalChecked?"":passed
+      ?"Зачтено: выполнены все три условия. "+(terminalSaved?"Результат сохранён в браузере.":"Результат только в этой вкладке.")
+      :"Пока не зачтено. Не выполнено: "+missing.join(", ")+".";
+    if(feedback.textContent!==message)feedback.textContent=message;
+    $("terminal-theory").hidden=!passed;
     const log=$("terminal-output");if(typeof log.scrollHeight==="number")log.scrollTop=log.scrollHeight;
+    terminalHome();
   }
   function runTerminal(){
-    const input=$("terminal-input"),raw=String(input.value||"").trim();if(!raw)return;
-    const result=terminalExecute(terminal,raw);terminal=result.state;
+    const input=$("terminal-input"),raw=String(input.value||"").trim();if(!raw){input.focus();return}
+    const result=terminalExecute(terminal,raw),next=result.state;
+    const changed=next.mode!==terminal.mode||next.active!==terminal.active||next.probed!==terminal.probed;
+    terminal=next;
+    if(changed)terminalChecked=false;
     terminalHistory.push("$ "+raw+"\n"+result.output);terminalHistory=terminalHistory.slice(-18);
-    input.value="";$("terminal-result").textContent="";terminalDraw();input.focus();
+    input.value="";if(changed)saveTerminal();terminalDraw();input.focus();
   }
   $("terminal-run").addEventListener("click",runTerminal);
-  $("terminal-input").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();runTerminal()}});
+  $("terminal-input").addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.isComposing){event.preventDefault();runTerminal()}});
   $("terminal-hint").addEventListener("click",()=>{
-    const hints=["Сопоставь статус службы, её пользователя и ошибки в журнале.","Проверь владельца, группу и режим файла. Какие права нужны группе, чтобы читать конфигурацию?","После исправления прав перезапусти службу, затем выполни HTTP-проверку."];
-    $("terminal-hint-text").textContent=hints[Math.min(terminalHint,hints.length-1)];terminalHint++;
+    terminalHint=Math.min(terminalHint+1,TERMINAL_HINTS.length);saveTerminal();terminalDraw();
   });
-  $("terminal-reset").addEventListener("click",()=>{terminal=terminalInitial();terminalHistory=[];terminalHint=0;$("terminal-hint-text").textContent="";$("terminal-result").textContent="";terminalDraw()});
+  $("terminal-reset").addEventListener("click",()=>{
+    terminal=terminalInitial();terminalHistory=[];terminalHint=0;terminalChecked=false;terminalComplete=false;
+    $("terminal-input").value="";saveTerminal();
+    try{localStorage.removeItem(TERMINAL_MARK)}catch{}
+    terminalDraw();$("terminal-title").focus();
+  });
   $("terminal-check").addEventListener("click",()=>{
-    if(!terminalPassed(terminal)){$("terminal-result").textContent="Пока не зачтено. "+(terminal.mode!=="640"?"Проверь минимально необходимые права. ":!terminal.active?"Служба не запущена. ":"Проверь HTTP после последнего изменения.");return}
-    terminalComplete=true;let persisted=false;try{localStorage.setItem(TERMINAL_MARK,"1");persisted=true}catch{}
-    $("terminal-result").textContent="Зачтено: права, служба и HTTP-проверка соответствуют условиям. "+(persisted?"Отметка сохранена в браузере.":"Отметка только в текущей сессии.");
-    $("home-terminal-progress").textContent=persisted?"Виртуальная задача Linux пройдена в этом браузере":"Виртуальная задача Linux пройдена в текущей сессии";
+    terminalChecked=true;saveTerminal();
+    if(terminalPassed(terminal)){
+      terminalComplete=true;
+      try{localStorage.setItem(TERMINAL_MARK,"1")}catch{}
+    }
+    terminalDraw();
   });
   $("terminal-theory").addEventListener("click",()=>go(route.findIndex(s=>s.id==="intro:linux")));
   terminalDraw();

@@ -2,6 +2,7 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import subprocess
 import threading
@@ -13,6 +14,71 @@ ROOT = Path(__file__).resolve().parents[1]
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+
+
+def first_practice(page, origin, screenshots=None):
+    """Test restoring a failed or successful attempt without resetting course data."""
+    page.goto(origin + "/", wait_until="domcontentloaded")
+    home = page.get_by_role("button", name="Решить первую задачу", exact=False)
+    expect(home).to_be_visible()
+    if screenshots:
+        page.screenshot(path=screenshots / "01-home.png")
+
+    page.evaluate("localStorage.setItem('academy-site-reading-v1', '{}')")
+    home.click()
+    expect(page).to_have_url(origin + "/#practice")
+    expect(page.locator("#terminal-title")).to_be_focused()
+    expect(page.locator("#academy-learn-layout")).to_be_hidden()
+    terminal_input = page.locator("#terminal-input")
+    result = page.locator("#terminal-result")
+    next_step = page.locator("#terminal-theory")
+
+    def enter(command, *, via_button=False):
+        terminal_input.fill(command)
+        if via_button:
+            page.locator("#terminal-run").click()
+        else:
+            terminal_input.press("Enter")
+        expect(terminal_input).to_be_focused()
+
+    enter("chmod 640 /etc/academy-demo/app.conf", via_button=True)
+    enter("systemctl restart academy-demo")
+    page.locator("#terminal-check").click()
+    expect(next_step).to_be_hidden()
+    expect(result).to_have_text("Пока не зачтено. Не выполнено: HTTP-проверка.")
+    expect(page.locator("#terminal-criteria-count")).to_contain_text("2 / 3")
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    if screenshots:
+        result.scroll_into_view_if_needed()
+        page.locator(".terminal-screen").screenshot(path=screenshots / "02-not-passed.png")
+
+    page.reload(wait_until="domcontentloaded")
+    expect(result).to_have_text("Пока не зачтено. Не выполнено: HTTP-проверка.")
+    expect(page.locator("#terminal-criteria-count")).to_contain_text("2 / 3")
+    enter("curl http://localhost:8080/health", via_button=True)
+    page.locator("#terminal-check").click()
+    expect(result).to_contain_text("Зачтено")
+    expect(page.locator("#terminal-criteria-count")).to_contain_text("3 / 3")
+    expect(next_step).to_be_visible()
+    if screenshots:
+        next_step.scroll_into_view_if_needed()
+        page.locator(".terminal-screen").screenshot(path=screenshots / "03-passed.png")
+
+    page.reload(wait_until="domcontentloaded")
+    expect(result).to_contain_text("Зачтено")
+    next_step.click()
+    expect(page.locator("#lesson h2")).to_contain_text("Linux")
+    page.locator("#mode-practice").click()
+    page.locator("#terminal-reset").click()
+    expect(page.locator("#terminal-criteria-count")).to_contain_text("0 / 3")
+    expect(next_step).to_be_hidden()
+    page.reload(wait_until="domcontentloaded")
+    expect(result).to_have_text("")
+    expect(page.locator("#terminal-criteria-count")).to_contain_text("0 / 3")
+    assert page.evaluate("localStorage.getItem('academy-site-reading-v1')") == "{}"
+    assert page.evaluate("localStorage.getItem('academy-site-terminal-permissions-v1')") is None
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
 def main():
@@ -195,6 +261,22 @@ def main():
                     assert not errors, errors
                     assert not external, external
                     context.close()
+                    screenshot_dir = os.environ.get("ACADEMY_E2E_SCREENSHOTS")
+                    screenshots = Path(screenshot_dir) if screenshot_dir else None
+                    if screenshots:
+                        screenshots.mkdir(parents=True, exist_ok=True)
+                    for width, height in ((1280, 900), (390, 844)):
+                        with browser.new_context(
+                            viewport={"width": width, "height": height},
+                            is_mobile=(width == 390),
+                            has_touch=(width == 390),
+                        ) as fresh:
+                            fresh.route("**/*", route_request)
+                            first = fresh.new_page()
+                            first.on("pageerror", lambda error: errors.append(str(error)))
+                            first_practice(first, origin, screenshots if width == 390 else None)
+                    assert not errors, errors
+                    assert not external, external
                 finally:
                     browser.close()
         finally:

@@ -46,3 +46,13 @@ jobs:
         run: python site/build.py
       - name: Guided course browser acceptance
         run: python release/site_browser_e2e.py
+        env:
+          ACADEMY_E2E_SCREENSHOTS: ${{ runner.temp }}/academy-first-practice
+      - name: Attach first-practice screenshots
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: first-practice-mobile
+          path: ${{ runner.temp }}/academy-first-practice/*.png
+          if-no-files-found: error
+          retention-days: 7
